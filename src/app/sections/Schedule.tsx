@@ -154,9 +154,8 @@ const fetchSchedule = async () => {
   if (error) {
     console.error("Schedule fetch error:", error);
   }
-
-  console.log("Schedule data fetched:", data?.length ?? 0, "public items");
-
+ 
+  
   return {
     data: (data ?? []) as ScheduleItem[],
     error,

@@ -94,9 +94,14 @@ export async function POST(request: Request) {
   }
 
   if (emailError) {
+    console.error("Resend email error:", emailError);
+
     return NextResponse.json(
-      { error: "Failed to send confirmation email", details: String(emailError) },
-      { status: 502 },
+      {
+        error: "Failed to send confirmation email",
+        details: emailError.message ?? "Unknown email error"
+      },
+      { status: 502 }
     );
   }
 
