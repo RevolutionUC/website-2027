@@ -1,24 +1,9 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
-import { validateProfile } from "@/lib/validateProfile";
+import { validateProfileUrl } from "@/lib/validateProfile";
 import { notifyHackerInterest } from "@/lib/notifications/hackerInterest";
 
 const BUCKET = "revuc-2027-resumes";
-
-export async function GET(request: Request) {
-  try {
-    const params = new URL(request.url).searchParams;
-    const field = params.get("field");
-    const value = params.get("value");
-    if ((field !== "github" && field !== "linkedin") || typeof value !== "string" || value.length > 2048) {
-      return NextResponse.json({ error: "Invalid profile URL." }, { status: 400 });
-    }
-    const result = await validateProfile(value.trim(), field);
-    return NextResponse.json(result, { status: result.status ?? 200 });
-  } catch {
-    return NextResponse.json({ error: "Unable to verify profile. Please try again." }, { status: 503 });
-  }
-}
 
 export async function POST(request: Request) {
   let form: FormData;
@@ -79,9 +64,9 @@ export async function POST(request: Request) {
   }
 
   for (const field of ["linkedin", "github"] as const) {
-    const result = await validateProfile(String(data[field]), field);
-    if (result.error) {
-      return NextResponse.json({ error: result.error, field }, { status: result.status });
+    const result = validateProfileUrl(String(data[field]), field);
+    if (result.error !== undefined) {
+      return NextResponse.json({ error: result.error, field }, { status: 400 });
     }
     data[field] = result.url;
   }

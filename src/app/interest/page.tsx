@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { InputField } from "@/components/ui/InputField";
-import { isValidProfileUrl } from "@/lib/validateProfile";
+import { validateProfileUrl } from "@/lib/validateProfile";
 import { SCHOOLS } from "./schools";
 import { COUNTRIES } from "./countries";
 import majors from "@/data/majors_cleaned.json";
@@ -190,32 +190,9 @@ export default function InterestPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Errors>({});
-  const profileChecks = useRef({ linkedin: 0, github: 0 });
-
-  async function checkProfile(field: "linkedin" | "github", value: string) {
-    const version = ++profileChecks.current[field];
+  function checkProfile(field: "linkedin" | "github", value: string) {
     if (!value.trim()) return;
-    const label = field === "linkedin" ? "LinkedIn" : "GitHub";
-    if (!isValidProfileUrl(value, field === "linkedin" ? "linkedin.com" : "github.com")) {
-      setErrors((prev) => ({ ...prev, [field]: `Enter a valid ${label} profile URL.` }));
-      return;
-    }
-    if (field === "linkedin") {
-      setErrors((prev) => ({ ...prev, [field]: undefined }));
-      return;
-    }
-    setErrors((prev) => ({ ...prev, [field]: "Checking profile..." }));
-    try {
-      const params = new URLSearchParams({ field, value });
-      const response = await fetch(`/api/hacker-interest?${params}`, { cache: "no-store" });
-      const result = await response.json();
-      if (version !== profileChecks.current[field]) return;
-      setErrors((prev) => ({ ...prev, [field]: response.ok || response.status >= 500 ? undefined : result.error || "Please check your profile URL." }));
-    } catch {
-      if (version === profileChecks.current[field]) {
-        setErrors((prev) => ({ ...prev, [field]: undefined }));
-      }
-    }
+    setErrors((prev) => ({ ...prev, [field]: validateProfileUrl(value, field).error }));
   }
 
   const [majorSearch, setMajorSearch] = useState("");
@@ -368,12 +345,10 @@ export default function InterestPage() {
     }
     if (!resume) next.resume = "Resume is required";
     if (!numHacks) next.numHacks = "Please select your hackathon experience";
-    if (linkedin.trim() && !isValidProfileUrl(linkedin, "linkedin.com")) {
-      next.linkedin = "Enter a valid LinkedIn URL (for example, https://www.linkedin.com/in/your-name)";
-    }
-    if (github.trim() && !isValidProfileUrl(github, "github.com")) {
-      next.github = "Enter a valid GitHub URL (for example, https://github.com/your-name)";
-    }
+    const linkedinError = linkedin.trim() && validateProfileUrl(linkedin, "linkedin").error;
+    if (linkedinError) next.linkedin = linkedinError;
+    const githubError = github.trim() && validateProfileUrl(github, "github").error;
+    if (githubError) next.github = githubError;
     if (!mlhCoc) next.mlhCoc = "You must agree to the MLH Code of Conduct";
     if (!mlhSharing) next.mlhSharing = "You must authorize MLH information sharing";
 
@@ -962,11 +937,8 @@ export default function InterestPage() {
                 type="url"
                 placeholder="https://www.linkedin.com/in/your-profile"
                 value={linkedin}
-                onChange={(event) => {
-                  profileChecks.current.linkedin++;
-                  handleTextChange(setLinkedin, "linkedin")(event);
-                }}
-                onBlur={() => void checkProfile("linkedin", linkedin)}
+                onChange={handleTextChange(setLinkedin, "linkedin")}
+                onBlur={() => checkProfile("linkedin", linkedin)}
                 error={errors.linkedin}
                 required
               />
@@ -977,11 +949,8 @@ export default function InterestPage() {
                 type="url"
                 placeholder="https://github.com/your-username"
                 value={github}
-                onChange={(event) => {
-                  profileChecks.current.github++;
-                  handleTextChange(setGithub, "github")(event);
-                }}
-                onBlur={() => void checkProfile("github", github)}
+                onChange={handleTextChange(setGithub, "github")}
+                onBlur={() => checkProfile("github", github)}
                 error={errors.github}
                 required
               />
