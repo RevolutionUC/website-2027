@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { InputField } from "@/components/ui/InputField";
-import { supabase } from "@/lib/supabase";
 
 /* textColor: darkened tier hue so the label stays readable on white */
 const SPONSORSHIP_TIERS = [
@@ -77,6 +76,8 @@ interface Errors {
 
 export default function SponsorInterestPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [contactName, setContactName] = useState("");
   const [email, setEmail] = useState("");
   const [organisation, setOrganisation] = useState("");
@@ -112,6 +113,7 @@ export default function SponsorInterestPage() {
 
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (submittingRef.current) return;
     const next: Errors = {};
 
     if (!contactName.trim()) next.contactName = "Contact name is required";
@@ -142,39 +144,35 @@ export default function SponsorInterestPage() {
         .join(", ")
       : null;
 
-    const { error: dbError } = await supabase.from("sponsor_interest").insert({
-      contact_name: contactName.trim(),
-      email: email.trim(),
-      organisation: organisation.trim(),
-      sponsorship_level: tierValue,
-      primary_goal: goalsValue,
-      side_events: sideEventsValue,
-      additional_info: additionalInfo.trim() || null,
-    });
-
-    if (dbError) {
+    submittingRef.current = true;
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/sponsor-interest/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contactName: contactName.trim(),
+          email: email.trim().toLowerCase(),
+          organisation: organisation.trim(),
+          sponsorshipLevel: tierValue,
+          primaryGoal: goalsValue,
+          sideEvents: sideEventsValue,
+          additionalInfo: additionalInfo.trim() || null,
+        }),
+      });
+      if (!response.ok) {
+        const result = await response.json();
+        setErrors({ email: result.error || "Something went wrong, please try again." });
+        return;
+      }
+      setSubmitted(true);
+    } catch (err) {
+      console.error("Sponsor interest submission failed", err);
       setErrors({ email: "Something went wrong, please try again." });
-      return;
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
-
-    setSubmitted(true);
-
-    /*Send sponsor interest notification email*/
-    fetch("/api/sponsor-interest/notify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contactName: contactName.trim(),
-        email: email.trim(),
-        organisation: organisation.trim(),
-        sponsorshipLevel: tierValue,
-        primaryGoal: goalsValue,
-        sideEvents: sideEventsValue,
-        additionalInfo: additionalInfo.trim() || null,
-      }),
-    }).catch((err) => {
-      console.error("Failed to send sponsor interest notification email", err);
-    });
   }
 
   return (
@@ -412,9 +410,10 @@ export default function SponsorInterestPage() {
 
               <button
                 type="submit"
-                className="mt-2 w-full rounded-md border-2 border-[#19E363] bg-[#151477] px-6 py-3 font-semibold text-[#EDF6FF] transition-all duration-200 hover:bg-[#19E363] hover:text-[#151477] active:scale-[0.98]"
+                disabled={submitting}
+                className="mt-2 w-full rounded-md border-2 border-[#19E363] bg-[#151477] px-6 py-3 font-semibold text-[#EDF6FF] transition-all duration-200 hover:bg-[#19E363] hover:text-[#151477] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Submit
+                {submitting ? "Submitting..." : "Submit"}
               </button>
             </form>
           )}

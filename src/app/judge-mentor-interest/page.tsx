@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import { InputField } from "@/components/ui/InputField";
-import { supabase } from "@/lib/supabase";
 import { COUNTRY_CODES } from "./countryCodes";
 
 const EXPERTISE_AREAS = [
@@ -145,12 +144,6 @@ export default function JudgeMentorInterestPage() {
           .join(", ")
       : null;
 
-    const rolesValue = roles.length > 0
-      ? roles
-          .map((r) => (r === "Other" && otherRole.trim() ? `Other: ${otherRole.trim()}` : r))
-          .join(", ")
-      : null;
-
     const availabilityValue =
       availability === "Other" && otherAvailability.trim()
         ? `Other: ${otherAvailability.trim()}`
@@ -158,52 +151,41 @@ export default function JudgeMentorInterestPage() {
 
     submittingRef.current = true;
     setSubmitting(true);
+    try {
+      const response = await fetch("/api/judge-mentor-interest/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          email: email.trim().toLowerCase(),
+          linkedIn: linkedIn.trim(),
+          phone: `${countryCode} ${phone.trim()}`,
+          organization: organization.trim(),
+          jobTitle: jobTitle.trim(),
+          expertiseAreas: expertiseValue,
+          otherRole: otherRole.trim() || null,
+          selectedRoles: roles,
+          availability: availabilityValue,
+          specialRequirements: specialRequirements.trim() || null,
+          expectations: expectations.trim() || null,
+          additionalInfo: additionalInfo.trim() || null,
+        }),
+      });
 
-    const { error: dbError } = await supabase.from("judge_mentor_interest").insert({
-      full_name: fullName.trim(),
-      email: email.trim(),
-      linkedin_url: linkedIn.trim(),
-      phone: `${countryCode} ${phone.trim()}`,
-      organization: organization.trim(),
-      job_title: jobTitle.trim(),
-      expertise_areas: expertiseValue,
-      roles: rolesValue,
-      availability: availabilityValue,
-      special_requirements: specialRequirements.trim() || null,
-      expectations: expectations.trim() || null,
-      additional_info: additionalInfo.trim() || null,
-    });
+      if (!response.ok) {
+        const result = await response.json();
+        setErrors({ email: result.error || "Something went wrong, please try again." });
+        return;
+      }
 
-    if (dbError) {
+      setSubmitted(true);
+    } catch (err) {
+      console.error("Submission failed:", err);
+      setErrors({ email: "Something went wrong, please try again." });
+    } finally {
       submittingRef.current = false;
       setSubmitting(false);
-      setErrors({ email: "Something went wrong, please try again." });
-      return;
     }
-
-    setSubmitted(true);
-
-    fetch("/api/judge-mentor-interest/notify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        fullName: fullName.trim(),
-        email: email.trim(),
-        linkedIn: linkedIn.trim(),
-        phone: `${countryCode} ${phone.trim()}`,
-        organization: organization.trim(),
-        jobTitle: jobTitle.trim(),
-        expertiseAreas: expertiseValue,
-        roles: rolesValue,
-        selectedRoles: roles,
-        availability: availabilityValue,
-        specialRequirements: specialRequirements.trim() || null,
-        expectations: expectations.trim() || null,
-        additionalInfo: additionalInfo.trim() || null,
-      }),
-    }).catch((err) => {
-      console.error("Failed to send judge/mentor interest notification email", err);
-    });
   }
 
   return (
