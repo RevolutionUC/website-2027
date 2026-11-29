@@ -78,6 +78,12 @@ export function isValidHackerEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
 }
 
+export function isUniversityEmail(email: string): boolean {
+  const trimmed = email.trim().toLowerCase();
+  if (!isValidHackerEmail(trimmed)) return false;
+  return trimmed.split("@")[1].endsWith(".edu");
+}
+
 export function isPlausibleName(name: string): boolean {
   return /^[\p{L}\p{M}\s'’.-]+$/u.test(name.trim()) && /\p{L}/u.test(name);
 }

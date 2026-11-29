@@ -12,6 +12,7 @@ import {
   GRADUATION_YEARS,
   HACKATHON_OPTIONS,
   isPlausibleName,
+  isUniversityEmail,
   isValidHackerEmail,
   MAJOR_OPTIONS,
   MAX_HACKER_AGE,
@@ -40,6 +41,7 @@ interface Errors {
   age?: string;
   phone?: string;
   email?: string;
+  universityEmail?: string;
   school?: string;
   levelOfStudy?: string;
   otherLevelOfStudy?: string;
@@ -70,6 +72,7 @@ const SERVER_FIELD_MAP: Record<string, keyof Errors> = {
   ethnicity: "ethnicity",
   phone: "phone",
   email: "email",
+  university_email: "universityEmail",
   school: "school",
   level_of_study: "levelOfStudy",
   other_level_of_study: "otherLevelOfStudy",
@@ -200,6 +203,7 @@ export default function InterestPage() {
   const [mlhEmails, setMlhEmails] = useState(false);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [universityEmail, setUniversityEmail] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const formRef = useRef<HTMLFormElement>(null);
   const [errorFocusRequest, setErrorFocusRequest] = useState(0);
@@ -327,11 +331,27 @@ export default function InterestPage() {
     }
   }
 
+  function handleUniversityEmailChange(e: React.ChangeEvent<HTMLInputElement>) {
+    setUniversityEmail(e.target.value);
+    if (errors.universityEmail) setErrors((prev) => ({ ...prev, universityEmail: undefined }));
+  }
+
+  function handleUniversityEmailBlur() {
+    if (!universityEmail.trim()) {
+      setErrors((prev) => ({ ...prev, universityEmail: "University email is required" }));
+    } else if (!isUniversityEmail(universityEmail)) {
+      setErrors((prev) => ({
+        ...prev,
+        universityEmail: "Please use your university email ending in .edu (e.g. name@school.edu)",
+      }));
+    }
+  }
+
   function handleNameBlur(value: string, field: "firstName" | "lastName", requiredMsg: string) {
     if (!value.trim()) {
       setErrors((prev) => ({ ...prev, [field]: requiredMsg }));
     } else if (!isPlausibleName(value)) {
-      setErrors((prev) => ({ ...prev, [field]: "Please enter a valid name" }));
+      setErrors((prev) => ({ ...prev, [field]: "Names can only contain letters, spaces, hyphens and apostrophes" }));
     }
   }
 
@@ -340,7 +360,7 @@ export default function InterestPage() {
     if (digits.length === 0) {
       setErrors((prev) => ({ ...prev, phone: "Phone number is required" }));
     } else if (digits.length !== 10) {
-      setErrors((prev) => ({ ...prev, phone: "Phone number must be exactly 10 digits" }));
+      setErrors((prev) => ({ ...prev, phone: "Please enter a 10-digit phone number, e.g. 123-456-7890" }));
     }
   }
 
@@ -368,9 +388,9 @@ export default function InterestPage() {
     const next: Errors = {};
 
     if (!firstName.trim()) next.firstName = "First name is required";
-    else if (!isPlausibleName(firstName)) next.firstName = "Please enter a valid first name";
+    else if (!isPlausibleName(firstName)) next.firstName = "Names can only contain letters, spaces, hyphens and apostrophes";
     if (!lastName.trim()) next.lastName = "Last name is required";
-    else if (!isPlausibleName(lastName)) next.lastName = "Please enter a valid last name";
+    else if (!isPlausibleName(lastName)) next.lastName = "Names can only contain letters, spaces, hyphens and apostrophes";
     if (!age.trim()) next.age = "Please enter your age";
     else next.age = validateAge(age);
 
@@ -378,7 +398,7 @@ export default function InterestPage() {
     if (digits.length === 0) {
       next.phone = "Phone number is required";
     } else if (digits.length !== 10) {
-      next.phone = "Phone number must be exactly 10 digits";
+      next.phone = "Please enter a 10-digit phone number, e.g. 123-456-7890";
     }
 
     if (!email.trim()) {
@@ -387,33 +407,39 @@ export default function InterestPage() {
       next.email = "Please enter a valid email (e.g. name@domain.com)";
     }
 
-    if (!school) next.school = "Please select your school";
-    if (!levelOfStudy) next.levelOfStudy = "Please select your level of study";
+    if (!universityEmail.trim()) {
+      next.universityEmail = "University email is required";
+    } else if (!isUniversityEmail(universityEmail)) {
+      next.universityEmail = "Please use your university email ending in .edu (e.g. name@school.edu)";
+    }
+
+    if (!school) next.school = "Search for and select your school above";
+    if (!levelOfStudy) next.levelOfStudy = "Tell us your current level of study";
     if (levelOfStudy === "Other" && !otherLevelOfStudy.trim()) {
       next.otherLevelOfStudy = "Please describe your level of study";
     }
-    if (!country) next.country = "Please select your country of residence";
-    if (!gender) next.gender = "Please select your gender";
-    if (!ethnicity) next.ethnicity = "Please select your ethnicity";
-    if (!major) next.major = "Please select your major";
+    if (!country) next.country = "Select the country you'll be traveling from";
+    if (!gender) next.gender = "Please choose an option (or 'Prefer not to say')";
+    if (!ethnicity) next.ethnicity = "Please choose an option (or 'Prefer not to say')";
+    if (!major) next.major = "Search for your major, or pick 'Other'";
     if (major === "Other" && !otherMajor.trim()) {
       next.otherMajor = "Please enter your major";
     }
-    if (!graduationYear) next.graduationYear = "Please select a graduation option";
-    if (!tshirtSize) next.tshirtSize = "Please select your T-shirt size";
+    if (!graduationYear) next.graduationYear = "Select your expected graduation year";
+    if (!tshirtSize) next.tshirtSize = "Pick a size so we can order your shirt!";
     if (foodPreferences.length === 0) {
-      next.foodPreferences = "Please select at least one dietary option";
+      next.foodPreferences = "Select at least one option — 'No restrictions' works too";
     }
     if (resumeError) next.resume = resumeError;
-    else if (!resume) next.resume = "Resume is required";
-    if (!numHacks) next.numHacks = "Please select your hackathon experience";
+    else if (!resume) next.resume = "Upload your resume as a PDF (under 5 MB)";
+    if (!numHacks) next.numHacks = "How many hackathons have you attended? First-timers welcome!";
     if (!linkedin.trim()) {
-      next.linkedin = "LinkedIn profile is required";
+      next.linkedin = "Paste the URL to your LinkedIn profile";
     } else {
       next.linkedin = validateProfileUrl(linkedin, "linkedin").error;
     }
     if (!github.trim()) {
-      next.github = "GitHub profile is required";
+      next.github = "Paste the URL to your GitHub profile";
     } else {
       next.github = validateProfileUrl(github, "github").error;
     }
@@ -447,6 +473,7 @@ export default function InterestPage() {
         ethnicity,
         phone,
         email: email.trim().toLowerCase(),
+        university_email: universityEmail.trim().toLowerCase(),
         school,
         level_of_study: levelOfStudy,
         other_level_of_study: levelOfStudy === "Other" ? otherLevelOfStudy.trim() : null,
@@ -666,6 +693,19 @@ export default function InterestPage() {
                 onBlur={handleEmailBlur}
                 maxLength={TEXT_LIMITS.email}
                 error={errors.email}
+                required
+              />
+
+              <InputField
+                name="universityEmail"
+                label="University Email"
+                type="email"
+                placeholder="e.g. alex@university.edu"
+                value={universityEmail}
+                onChange={handleUniversityEmailChange}
+                onBlur={handleUniversityEmailBlur}
+                maxLength={TEXT_LIMITS.email}
+                error={errors.universityEmail}
                 required
               />
 
