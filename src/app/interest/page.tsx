@@ -3,56 +3,35 @@
 import { useEffect, useRef, useState } from "react";
 import { InputField } from "@/components/ui/InputField";
 import { validateProfileUrl } from "@/lib/validateProfile";
-import { SCHOOLS } from "./schools";
-import { COUNTRIES } from "./countries";
-import majors from "@/data/majors_cleaned.json";
+import {
+  COUNTRY_OPTIONS,
+  ETHNICITY_OPTIONS,
+  FOOD_PREFERENCES,
+  formatHackerPhone,
+  GENDER_OPTIONS,
+  GRADUATION_YEARS,
+  HACKATHON_OPTIONS,
+  isPlausibleName,
+  isValidHackerEmail,
+  MAJOR_OPTIONS,
+  MAX_HACKER_AGE,
+  MAX_RESUME_SIZE,
+  MIN_HACKER_AGE,
+  SCHOOL_OPTIONS,
+  STUDY_LEVELS,
+  TEXT_LIMITS,
+  TSHIRT_SIZES,
+} from "@/lib/hackerRegistration";
 
-const UNIQUE_SCHOOLS = [...new Set(SCHOOLS)];
-const AGE_OPTIONS = Array.from({ length: 88 }, (_, i) => String(i + 13));
-const GRADUATION_YEARS = [
-  "Already graduated",
-  ...Array.from({ length: 7 }, (_, i) => String(2026 + i)),
-];
-const GENDER_OPTIONS = ["Woman", "Man", "Non-binary", "Self-describe", "Prefer not to say"];
-const ETHNICITIES = ["American Indian or Alaska Native", "Asian", "Black or African American", "Hispanic or Latino/a/x", "Middle Eastern or North African", "Native Hawaiian or Other Pacific Islander", "White", "Multiracial", "Self-describe", "Prefer not to say"];
-const TSHIRT_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
-const FOOD_PREFERENCES = [
-  "No restrictions",
-  "Vegetarian",
-  "Vegan",
-  "Pescatarian",
-  "Gluten-free / Celiac",
-  "Dairy-free",
-  "Halal",
-  "Kosher",
-  "Other",
-];
-const HACKATHON_OPTIONS = ["0", "1-5", "5-10", "10+"];
-const MAX_RESUME_SIZE = 5 * 1024 * 1024;
-const STUDY_LEVELS = [
-  "Less than Secondary / High School",
-  "Secondary / High School",
-  "Undergraduate University (2 year - community college or similar)",
-  "Undergraduate University (3+ year)",
-  "Graduate University (Masters, Professional, Doctoral, etc)",
-  "Code School / Bootcamp",
-  "Other Vocational / Trade Program or Apprenticeship",
-  "Post Doctorate",
-  "Other",
-  "I'm not currently a student",
-  "Prefer not to answer",
-];
+const PROFILE_CHECK_DELAY_MS = 600;
 
-
-function formatPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, "").slice(0, 10);
-  if (digits.length <= 3) return digits;
-  if (digits.length <= 6) return `${digits.slice(0, 3)}-${digits.slice(3)}`;
-  return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
-}
-
-function isValidEmail(email: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+function validateAge(value: string): string | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const num = Number(trimmed);
+  if (!/^\d+$/.test(trimmed) || num < MIN_HACKER_AGE || num > MAX_HACKER_AGE) {
+    return "You must be 18+ to participate in the hackathon!";
+  }
 }
 
 interface Errors {
@@ -63,12 +42,14 @@ interface Errors {
   email?: string;
   school?: string;
   levelOfStudy?: string;
+  otherLevelOfStudy?: string;
   country?: string;
   mlhCoc?: string;
   mlhSharing?: string;
   gender?: string;
   ethnicity?: string;
   major?: string;
+  otherMajor?: string;
   graduationYear?: string;
   tshirtSize?: string;
   foodPreferences?: string;
@@ -78,7 +59,36 @@ interface Errors {
   linkedin?: string;
   github?: string;
   addNotes?: string;
+  general?: string;
 }
+
+const SERVER_FIELD_MAP: Record<string, keyof Errors> = {
+  first_name: "firstName",
+  last_name: "lastName",
+  age: "age",
+  gender: "gender",
+  ethnicity: "ethnicity",
+  phone: "phone",
+  email: "email",
+  school: "school",
+  level_of_study: "levelOfStudy",
+  other_level_of_study: "otherLevelOfStudy",
+  major: "major",
+  other_major: "otherMajor",
+  country: "country",
+  graduation_year: "graduationYear",
+  tshirt_size: "tshirtSize",
+  food_preferences: "foodPreferences",
+  food_allergy: "foodAllergy",
+  resume: "resume",
+  num_hacks: "numHacks",
+  linkedin: "linkedin",
+  github: "github",
+  add_notes: "addNotes",
+  mlh_coc: "mlhCoc",
+  mlh_sharing: "mlhSharing",
+};
+
 function SchoolCombobox({
   value,
   onChange,
@@ -93,10 +103,10 @@ function SchoolCombobox({
   const containerRef = useRef<HTMLDivElement>(null);
 
   const filtered = query.trim()
-    ? UNIQUE_SCHOOLS.filter((s) =>
-        s.toLowerCase().includes(query.toLowerCase())
-      ).slice(0, 100)
-    : UNIQUE_SCHOOLS.slice(0, 100);
+    ? SCHOOL_OPTIONS.filter((s) =>
+      s.toLowerCase().includes(query.toLowerCase())
+    ).slice(0, 100)
+    : SCHOOL_OPTIONS.slice(0, 100);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -161,6 +171,7 @@ function SchoolCombobox({
 export default function InterestPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [age, setAge] = useState("");
@@ -190,23 +201,43 @@ export default function InterestPage() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [errors, setErrors] = useState<Errors>({});
+  const formRef = useRef<HTMLFormElement>(null);
+  const [errorFocusRequest, setErrorFocusRequest] = useState(0);
+
+  useEffect(() => {
+    if (errorFocusRequest === 0) return;
+    const message = formRef.current?.querySelector("p.text-red-600, p.text-red-700");
+    const container = message?.parentElement;
+    container?.scrollIntoView({ behavior: "smooth", block: "center" });
+    container
+      ?.querySelector<HTMLElement>("input:not([type=hidden]), select, textarea")
+      ?.focus({ preventScroll: true });
+  }, [errorFocusRequest]);
+
   function checkProfile(field: "linkedin" | "github", value: string) {
-    if (!value.trim()) return;
-    setErrors((prev) => ({ ...prev, [field]: validateProfileUrl(value, field).error }));
+    const result = value.trim() ? validateProfileUrl(value, field) : null;
+    setErrors((prev) => ({ ...prev, [field]: result?.error }));
   }
+
+  useEffect(() => {
+    if (!linkedin.trim()) return;
+    const timer = setTimeout(() => checkProfile("linkedin", linkedin), PROFILE_CHECK_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [linkedin]);
+
+  useEffect(() => {
+    if (!github.trim()) return;
+    const timer = setTimeout(() => checkProfile("github", github), PROFILE_CHECK_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [github]);
 
   const [majorSearch, setMajorSearch] = useState("");
   const [majorOpen, setMajorOpen] = useState(false);
   const [otherMajor, setOtherMajor] = useState("");
   const majorRef = useRef<HTMLDivElement>(null);
-  
-  const majorOptions = [
-  ...majors.filter((m) => m !== "Other"),
-  "Other",
-  ];
 
-  const filteredMajors = majorOptions.filter((m) =>
-  m.toLowerCase().includes(majorSearch.toLowerCase())
+  const filteredMajors = MAJOR_OPTIONS.filter((m) =>
+    m.toLowerCase().includes(majorSearch.toLowerCase())
   );
 
   useEffect(() => {
@@ -225,10 +256,15 @@ export default function InterestPage() {
 
   function handleNameChange(setter: (v: string) => void, field: keyof Errors) {
     return (e: React.ChangeEvent<HTMLInputElement>) => {
-      const filtered = e.target.value.replace(/[^a-zA-Z\s]/g, "");
+      const filtered = e.target.value.replace(/[^\p{L}\p{M}\s'’.-]/gu, "");
       setter(filtered);
       if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
     };
+  }
+
+  function rejectResume(message: string) {
+    setResume(null);
+    setResumeError(message);
   }
 
   function handleResume(file: File | undefined) {
@@ -238,12 +274,17 @@ export default function InterestPage() {
       file.type !== "application/pdf" ||
       !file.name.toLowerCase().endsWith(".pdf")
     ) {
-      setResumeError("Please upload a PDF file.");
+      rejectResume("Please upload a PDF file.");
+      return;
+    }
+
+    if (file.size === 0) {
+      rejectResume("This file is empty. Please upload your resume PDF.");
       return;
     }
 
     if (file.size > MAX_RESUME_SIZE) {
-      setResumeError("File size must be under 5 MB.");
+      rejectResume("File size must be under 5 MB.");
       return;
     }
 
@@ -255,20 +296,20 @@ export default function InterestPage() {
   }
 
   function handleTextChange(
-  setter: (v: string) => void,
-  field: keyof Errors
-) {
-  return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setter(e.target.value);
+    setter: (v: string) => void,
+    field: keyof Errors
+  ) {
+    return (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      setter(e.target.value);
 
-    if (errors[field]) {
-      setErrors((prev) => ({ ...prev, [field]: undefined }));
-    }
-  };
-}
+      if (errors[field]) {
+        setErrors((prev) => ({ ...prev, [field]: undefined }));
+      }
+    };
+  }
 
   function handlePhoneChange(e: React.ChangeEvent<HTMLInputElement>) {
-    setPhone(formatPhone(e.target.value));
+    setPhone(formatHackerPhone(e.target.value));
     if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
   }
 
@@ -278,11 +319,28 @@ export default function InterestPage() {
   }
 
   function handleEmailBlur() {
-    if (email && !isValidEmail(email)) {
+    if (email && !isValidHackerEmail(email)) {
       setErrors((prev) => ({
         ...prev,
         email: "Please enter a valid email (e.g. name@domain.com)",
       }));
+    }
+  }
+
+  function handleNameBlur(value: string, field: "firstName" | "lastName", requiredMsg: string) {
+    if (!value.trim()) {
+      setErrors((prev) => ({ ...prev, [field]: requiredMsg }));
+    } else if (!isPlausibleName(value)) {
+      setErrors((prev) => ({ ...prev, [field]: "Please enter a valid name" }));
+    }
+  }
+
+  function handlePhoneBlur() {
+    const digits = phone.replace(/\D/g, "");
+    if (digits.length === 0) {
+      setErrors((prev) => ({ ...prev, phone: "Phone number is required" }));
+    } else if (digits.length !== 10) {
+      setErrors((prev) => ({ ...prev, phone: "Phone number must be exactly 10 digits" }));
     }
   }
 
@@ -306,12 +364,15 @@ export default function InterestPage() {
 
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (submitting) return;
+    if (submittingRef.current) return;
     const next: Errors = {};
 
     if (!firstName.trim()) next.firstName = "First name is required";
+    else if (!isPlausibleName(firstName)) next.firstName = "Please enter a valid first name";
     if (!lastName.trim()) next.lastName = "Last name is required";
-    if (!age) next.age = "Please select your age";
+    else if (!isPlausibleName(lastName)) next.lastName = "Please enter a valid last name";
+    if (!age.trim()) next.age = "Please enter your age";
+    else next.age = validateAge(age);
 
     const digits = phone.replace(/\D/g, "");
     if (digits.length === 0) {
@@ -322,40 +383,59 @@ export default function InterestPage() {
 
     if (!email.trim()) {
       next.email = "Email is required";
-    } else if (!isValidEmail(email)) {
+    } else if (!isValidHackerEmail(email)) {
       next.email = "Please enter a valid email (e.g. name@domain.com)";
     }
 
     if (!school) next.school = "Please select your school";
     if (!levelOfStudy) next.levelOfStudy = "Please select your level of study";
     if (levelOfStudy === "Other" && !otherLevelOfStudy.trim()) {
-      next.levelOfStudy = "Please describe your level of study";
+      next.otherLevelOfStudy = "Please describe your level of study";
     }
     if (!country) next.country = "Please select your country of residence";
     if (!gender) next.gender = "Please select your gender";
     if (!ethnicity) next.ethnicity = "Please select your ethnicity";
     if (!major) next.major = "Please select your major";
     if (major === "Other" && !otherMajor.trim()) {
-      next.major = "Please enter your major";
+      next.otherMajor = "Please enter your major";
     }
     if (!graduationYear) next.graduationYear = "Please select a graduation option";
     if (!tshirtSize) next.tshirtSize = "Please select your T-shirt size";
     if (foodPreferences.length === 0) {
       next.foodPreferences = "Please select at least one dietary option";
     }
-    if (!resume) next.resume = "Resume is required";
+    if (resumeError) next.resume = resumeError;
+    else if (!resume) next.resume = "Resume is required";
     if (!numHacks) next.numHacks = "Please select your hackathon experience";
-    const linkedinError = linkedin.trim() && validateProfileUrl(linkedin, "linkedin").error;
-    if (linkedinError) next.linkedin = linkedinError;
-    const githubError = github.trim() && validateProfileUrl(github, "github").error;
-    if (githubError) next.github = githubError;
+    if (!linkedin.trim()) {
+      next.linkedin = "LinkedIn profile is required";
+    } else {
+      next.linkedin = validateProfileUrl(linkedin, "linkedin").error;
+    }
+    if (!github.trim()) {
+      next.github = "GitHub profile is required";
+    } else {
+      next.github = validateProfileUrl(github, "github").error;
+    }
+    if (foodAllergy.trim().length > TEXT_LIMITS.food_allergy) {
+      next.foodAllergy = `Please keep this under ${TEXT_LIMITS.food_allergy} characters`;
+    }
+    if (addNotes.trim().length > TEXT_LIMITS.add_notes) {
+      next.addNotes = `Please keep this under ${TEXT_LIMITS.add_notes} characters`;
+    }
     if (!mlhCoc) next.mlhCoc = "You must agree to the MLH Code of Conduct";
     if (!mlhSharing) next.mlhSharing = "You must authorize MLH information sharing";
 
+    for (const key of Object.keys(next) as (keyof Errors)[]) {
+      if (!next[key]) delete next[key];
+    }
     if (Object.keys(next).length > 0) {
       setErrors(next);
+      setErrorFocusRequest((n) => n + 1);
       return;
     }
+    setErrors({});
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const formData = new FormData();
@@ -378,8 +458,8 @@ export default function InterestPage() {
         food_preferences: foodPreferences,
         food_allergy: foodAllergy.trim() || null,
         num_hacks: numHacks,
-        linkedin: linkedin.trim() || null,
-        github: github.trim() || null,
+        linkedin: linkedin.trim(),
+        github: github.trim(),
         add_notes: addNotes.trim() || null,
         mlh_coc: mlhCoc,
         mlh_sharing: mlhSharing,
@@ -391,15 +471,23 @@ export default function InterestPage() {
         body: formData,
       });
       if (!response.ok) {
-        const result = await response.json();
-        const field = result.field === "linkedin" || result.field === "github" ? result.field : "email";
-        setErrors({ [field]: result.error || "Something went wrong, please try again." });
+        let result: { field?: string; error?: string } = {};
+        try {
+          result = await response.json();
+        } catch {
+          result = {};
+        }
+        const field = result.field && SERVER_FIELD_MAP[result.field] ? SERVER_FIELD_MAP[result.field] : "general";
+        setErrors({ [field]: result.error || "Something went wrong, please try again." } as Errors);
+        setErrorFocusRequest((n) => n + 1);
         return;
       }
     } catch {
-      setErrors({ email: "Unable to submit. Please check your connection and try again." });
+      setErrors({ general: "Unable to submit. Please check your connection and try again." });
+      setErrorFocusRequest((n) => n + 1);
       return;
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
 
@@ -421,7 +509,7 @@ export default function InterestPage() {
         {/* Header */}
         <div className="mb-8 text-center">
           <p className="font-mono text-sm uppercase tracking-widest text-[#228CF6] mb-2">
-          
+
           </p>
           <h1 className="text-4xl sm:text-5xl font-bold text-[#151477] leading-tight">
             Hacker Registration{" "}
@@ -430,7 +518,7 @@ export default function InterestPage() {
             </span>
           </h1>
           <p className="mt-4 text-[#151477]/70 text-base sm:text-lg">
-            We are glad to know that you&apos;re interested — please fill out the registration form below.
+            Register for RevolutionUC 2027 by completing the form below.
           </p>
         </div>
 
@@ -453,19 +541,21 @@ export default function InterestPage() {
                   />
                 </svg>
               </div>
-              <h2 className="text-2xl font-bold text-[#151477]">You&apos;re on the list!</h2>
+              <h2 className="text-2xl font-bold text-[#151477]">You&apos;re registered!</h2>
               <p className="text-[#151477]/70">
-                Thanks for your interest. We&apos;ll be in touch soon.
+                Thanks for registering for RevolutionUC 2027. We&apos;ll send additional event details and next steps as the hackathon approaches.
               </p>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
+            <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-6" noValidate>
               <InputField
                 name="firstName"
                 label="First Name"
                 placeholder="e.g. Alex"
                 value={firstName}
                 onChange={handleNameChange(setFirstName, "firstName")}
+                onBlur={() => handleNameBlur(firstName, "firstName", "First name is required")}
+                maxLength={TEXT_LIMITS.first_name}
                 error={errors.firstName}
                 required
               />
@@ -476,6 +566,8 @@ export default function InterestPage() {
                 placeholder="e.g. Smith"
                 value={lastName}
                 onChange={handleNameChange(setLastName, "lastName")}
+                onBlur={() => handleNameBlur(lastName, "lastName", "Last name is required")}
+                maxLength={TEXT_LIMITS.last_name}
                 error={errors.lastName}
                 required
               />
@@ -484,21 +576,24 @@ export default function InterestPage() {
                 <label htmlFor="age" className="mb-1 block font-semibold text-gray-900">
                   Age<span className="text-red-600">*</span>
                 </label>
-                <select
+                <input
                   id="age"
                   name="age"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="e.g. 18"
                   value={age}
                   onChange={(e) => {
                     setAge(e.target.value);
-                    if (errors.age) setErrors((prev) => ({ ...prev, age: undefined }));
+                    setErrors((prev) => ({ ...prev, age: validateAge(e.target.value) }));
+                  }}
+                  onBlur={() => {
+                    if (!age.trim()) {
+                      setErrors((prev) => ({ ...prev, age: "Please enter your age" }));
+                    }
                   }}
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
-                >
-                  <option value="" disabled>Select...</option>
-                  {AGE_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>{opt}</option>
-                  ))}
-                </select>
+                />
                 {errors.age && <p className="mt-1 text-sm text-red-600">{errors.age}</p>}
               </div>
 
@@ -539,13 +634,13 @@ export default function InterestPage() {
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
                 >
                   <option value="" disabled>Select...</option>
-                  {ETHNICITIES.map((opt) => (
+                  {ETHNICITY_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>{opt}</option>
                   ))}
                 </select>
                 {errors.ethnicity && <p className="mt-1 text-sm text-red-600">{errors.ethnicity}</p>}
               </div>
- 
+
 
 
               <InputField
@@ -556,6 +651,7 @@ export default function InterestPage() {
                 inputMode="numeric"
                 value={phone}
                 onChange={handlePhoneChange}
+                onBlur={handlePhoneBlur}
                 error={errors.phone}
                 required
               />
@@ -568,6 +664,7 @@ export default function InterestPage() {
                 value={email}
                 onChange={handleEmailChange}
                 onBlur={handleEmailBlur}
+                maxLength={TEXT_LIMITS.email}
                 error={errors.email}
                 required
               />
@@ -592,7 +689,7 @@ export default function InterestPage() {
                   onChange={(e) => {
                     setLevelOfStudy(e.target.value);
                     if (e.target.value !== "Other") setOtherLevelOfStudy("");
-                    if (errors.levelOfStudy) setErrors((prev) => ({ ...prev, levelOfStudy: undefined }));
+                    setErrors((prev) => ({ ...prev, levelOfStudy: undefined, otherLevelOfStudy: undefined }));
                   }}
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
                 >
@@ -610,102 +707,108 @@ export default function InterestPage() {
                   label="Please specify"
                   placeholder="Describe your level of study"
                   value={otherLevelOfStudy}
-                  onChange={(e) => setOtherLevelOfStudy(e.target.value)}
+                  onChange={handleTextChange(setOtherLevelOfStudy, "otherLevelOfStudy")}
+                  maxLength={TEXT_LIMITS.other_level_of_study}
+                  error={errors.otherLevelOfStudy}
                   required
                 />
               )}
 
-              
-            <div ref={majorRef} className="relative">
-              <label htmlFor="major" className="mb-1 block font-semibold text-gray-900">
-                Major<span className="text-red-600">*</span>
-              </label>
 
-              <input
-                id="major"
-                name="major"
-                type="text"
-                autoComplete="off"
-                placeholder="Search for your major..."
-                value={majorOpen ? majorSearch : major}
-                onFocus={() => {
-                  setMajorSearch("");
-                  setMajorOpen(true);
-                }}
-                onChange={(e) => {
-                  setMajorSearch(e.target.value);
-                  setMajorOpen(true);
-                  setMajor("");
-                  if (errors.major)
-                    setErrors((prev) => ({ ...prev, major: undefined }));
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") setMajorOpen(false);
-                }}
-                className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
-                role="combobox"
-                aria-expanded={majorOpen}
-                aria-controls="major-options"
-                aria-autocomplete="list"
-              />
-
-              {majorOpen && (
-                <ul
-                  id="major-options"
-                  role="listbox"
-                  className="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-gray-300 bg-white shadow-lg"
-                >
-                  {filteredMajors.length > 0 ? (
-                    filteredMajors.slice(0, 100).map((opt) => (
-                      <li key={opt} role="option" aria-selected={major === opt}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMajor(opt);
-                            setMajorSearch(opt);
-                            setMajorOpen(false);
-                            if (errors.major)
-                              setErrors((prev) => ({ ...prev, major: undefined }));
-                          }}
-                          className="w-full px-3 py-2 text-left text-gray-900 hover:bg-gray-100"
-                        >
-                          {opt}
-                        </button>
-                      </li>
-                    ))
-                  ) : (
-                    <li className="px-3 py-2 text-gray-500">
-                      No majors found
-                    </li>
-                  )}
-                </ul>
-              )}
-
-              {errors.major && (
-                <p className="mt-1 text-sm text-red-600">{errors.major}</p>
-              )}
-            </div>
-            {major === "Other" && (
-              <div className="mt-3">
-                <label
-                  htmlFor="otherMajor"
-                  className="mb-1 block font-semibold text-gray-900"
-                >
-                  Please specify your major
-                  <span className="text-red-600">*</span>
+              <div ref={majorRef} className="relative">
+                <label htmlFor="major" className="mb-1 block font-semibold text-gray-900">
+                  Major<span className="text-red-600">*</span>
                 </label>
 
                 <input
-                  id="otherMajor"
-                  name="otherMajor"
+                  id="major"
+                  name="major"
                   type="text"
-                  value={otherMajor}
-                  onChange={(e) => setOtherMajor(e.target.value)}
-                  placeholder="Enter your major"
+                  autoComplete="off"
+                  placeholder="Search for your major..."
+                  value={majorOpen ? majorSearch : major}
+                  onFocus={() => {
+                    setMajorSearch("");
+                    setMajorOpen(true);
+                  }}
+                  onChange={(e) => {
+                    setMajorSearch(e.target.value);
+                    setMajorOpen(true);
+                    setMajor("");
+                    if (errors.major)
+                      setErrors((prev) => ({ ...prev, major: undefined }));
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setMajorOpen(false);
+                  }}
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                  role="combobox"
+                  aria-expanded={majorOpen}
+                  aria-controls="major-options"
+                  aria-autocomplete="list"
                 />
+
+                {majorOpen && (
+                  <ul
+                    id="major-options"
+                    role="listbox"
+                    className="absolute z-50 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-gray-300 bg-white shadow-lg"
+                  >
+                    {filteredMajors.length > 0 ? (
+                      filteredMajors.slice(0, 100).map((opt) => (
+                        <li key={opt} role="option" aria-selected={major === opt}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMajor(opt);
+                              setMajorSearch(opt);
+                              setMajorOpen(false);
+                              if (opt !== "Other") setOtherMajor("");
+                              setErrors((prev) => ({ ...prev, major: undefined, otherMajor: undefined }));
+                            }}
+                            className="w-full px-3 py-2 text-left text-gray-900 hover:bg-gray-100"
+                          >
+                            {opt}
+                          </button>
+                        </li>
+                      ))
+                    ) : (
+                      <li className="px-3 py-2 text-gray-500">
+                        No majors found
+                      </li>
+                    )}
+                  </ul>
+                )}
+
+                {errors.major && (
+                  <p className="mt-1 text-sm text-red-600">{errors.major}</p>
+                )}
               </div>
-            )}
+              {major === "Other" && (
+                <div className="mt-3">
+                  <label
+                    htmlFor="otherMajor"
+                    className="mb-1 block font-semibold text-gray-900"
+                  >
+                    Please specify your major
+                    <span className="text-red-600">*</span>
+                  </label>
+
+                  <input
+                    id="otherMajor"
+                    name="otherMajor"
+                    type="text"
+                    value={otherMajor}
+                    onChange={handleTextChange(setOtherMajor, "otherMajor")}
+                    maxLength={TEXT_LIMITS.other_major}
+                    placeholder="Enter your major"
+                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
+                  />
+                  {errors.otherMajor && (
+                    <p className="mt-1 text-sm text-red-600">{errors.otherMajor}</p>
+                  )}
+                </div>
+              )}
 
 
               <div>
@@ -723,7 +826,7 @@ export default function InterestPage() {
                   className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:border-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-500"
                 >
                   <option value="" disabled>Select...</option>
-                  {COUNTRIES.map((c) => (
+                  {COUNTRY_OPTIONS.map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
@@ -804,10 +907,11 @@ export default function InterestPage() {
                 placeholder="List allergies or explain other dietary needs (if any)"
                 value={foodAllergy}
                 onChange={handleTextChange(setFoodAllergy, "foodAllergy")}
+                maxLength={TEXT_LIMITS.food_allergy}
                 error={errors.foodAllergy}
               />
 
-              
+
               <div>
                 <label
                   htmlFor="resume"
@@ -852,11 +956,10 @@ export default function InterestPage() {
                     setIsDragging(false);
                     handleResume(e.dataTransfer.files[0]);
                   }}
-                  className={`cursor-pointer rounded-lg border-2 border-dashed p-6 text-center transition-colors ${
-                    isDragging
-                      ? "border-blue-500 bg-blue-50"
-                      : "border-gray-300 bg-white hover:border-gray-500"
-                  }`}
+                  className={`cursor-pointer rounded-lg border-2 border-dashed p-6 text-center transition-colors ${isDragging
+                    ? "border-blue-500 bg-blue-50"
+                    : "border-gray-300 bg-white hover:border-gray-500"
+                    }`}
                 >
                   {resume ? (
                     <div className="space-y-2">
@@ -891,16 +994,20 @@ export default function InterestPage() {
                 {resume && (
                   <button
                     type="button"
-                    onClick={() => setResume(null)}
+                    onClick={() => {
+                      setResume(null);
+                      setResumeError("");
+                      setErrors((prev) => ({ ...prev, resume: undefined }));
+                    }}
                     className="mt-2 text-sm text-red-600 hover:underline"
                   >
                     Remove resume
                   </button>
                 )}
 
-                {(resumeError || errors.resume) && (
+                {(errors.resume || resumeError) && (
                   <p className="mt-1 text-sm text-red-600">
-                    {resumeError || errors.resume}
+                    {errors.resume || resumeError}
                   </p>
                 )}
               </div>
@@ -939,6 +1046,7 @@ export default function InterestPage() {
                 value={linkedin}
                 onChange={handleTextChange(setLinkedin, "linkedin")}
                 onBlur={() => checkProfile("linkedin", linkedin)}
+                maxLength={TEXT_LIMITS.linkedin}
                 error={errors.linkedin}
                 required
               />
@@ -951,6 +1059,7 @@ export default function InterestPage() {
                 value={github}
                 onChange={handleTextChange(setGithub, "github")}
                 onBlur={() => checkProfile("github", github)}
+                maxLength={TEXT_LIMITS.github}
                 error={errors.github}
                 required
               />
@@ -960,6 +1069,7 @@ export default function InterestPage() {
                 placeholder="Enter additional notes"
                 value={addNotes}
                 onChange={handleTextChange(setAddNotes, "addNotes")}
+                maxLength={TEXT_LIMITS.add_notes}
                 error={errors.addNotes}
               />
 
@@ -1020,7 +1130,7 @@ export default function InterestPage() {
                         >
                           DEV
                         </a>
-                           ) in line with the{" "}
+                        ) in line with the{" "}
                         <a
                           href="https://github.com/MLH/mlh-policies/blob/main/privacy-policy.md"
                           target="_blank"
@@ -1045,7 +1155,7 @@ export default function InterestPage() {
                     {errors.mlhSharing && <p className="mt-1 ml-7 text-sm text-red-600">{errors.mlhSharing}</p>}
                   </div>
 
-                  {}
+                  { }
                   <label className="flex items-start gap-3 cursor-pointer">
                     <input
                       type="checkbox"
@@ -1059,6 +1169,12 @@ export default function InterestPage() {
                   </label>
                 </div>
               </div>
+
+              {errors.general && (
+                <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {errors.general}
+                </p>
+              )}
 
               <button
                 type="submit"
