@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { validateProfileUrl } from "@/lib/validateProfile";
-import { notifyHackerInterest } from "@/lib/notifications/hackerInterest";
+import { notifyHackerRegistration } from "@/lib/notifications/hackerInterest";
 import {
   COUNTRY_OPTIONS,
   ETHNICITY_OPTIONS,
@@ -292,7 +292,8 @@ export async function POST(request: Request) {
   }
 
   try {
-    await notifyHackerInterest({
+    await notifyHackerRegistration({
+      registrationId: saved.id,
       firstName: saved.first_name,
       lastName: saved.last_name,
       age: String(saved.age),
@@ -304,7 +305,7 @@ export async function POST(request: Request) {
       country: saved.country,
     });
   } catch (error) {
-    console.error("Failed to send hacker interest notification", error);
+    console.error("Failed to process hacker registration notification", error);
   }
   return NextResponse.json({ success: true }, { status: 201 });
 }

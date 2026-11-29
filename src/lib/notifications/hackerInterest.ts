@@ -2,6 +2,7 @@ import "server-only";
 import { Resend } from "resend";
 
 interface NotifyPayload {
+  registrationId: string;
   firstName: string;
   lastName: string;
   age: string;
@@ -14,10 +15,7 @@ interface NotifyPayload {
 }
 
 function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function renderRow(label: string, value: string | null): string {
@@ -47,10 +45,10 @@ function renderSummaryTable(payload: NotifyPayload): string {
 
 const HACKER_MESSAGE_TEMPLATE_HTML = `
   <p>Hi there,</p>
-  <p>Thank you for your interest in RevolutionUC 2027! We have successfully received your response from the hacker interest form.</p>
-  <p>We'll let you know as soon as registration opens.</p>
+  <p>Thank you for registering for RevolutionUC 2027! We have successfully received your registration.</p>
+  <p>We'll send additional event details and next steps as the hackathon approaches.</p>
   <p>If you have any immediate questions, feel free to reply directly to this email or contact info@revolutionuc.com.</p>
-  <p>Thanks for your interest, and we can't wait to hack with you!</p>
+  <p>Thanks for registering, and we can't wait to hack with you!</p>
   <p>
     Best regards,<br />
     The RevolutionUC Team<br />
@@ -59,39 +57,89 @@ const HACKER_MESSAGE_TEMPLATE_HTML = `
   </p>
 `;
 
-export async function notifyHackerInterest(payload: NotifyPayload): Promise<void> {
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (
+    error &&
+    typeof error === "object" &&
+    "message" in error &&
+    typeof error.message === "string"
+  ) {
+    return error.message;
+  }
+  return String(error);
+}
+
+export function missingHackerNotificationConfig(): string[] {
+  const missing: string[] = [];
+  if (!process.env.RESEND_API_KEY) missing.push("RESEND_API_KEY");
+  if (!process.env.HACKER_FROM_EMAIL && !process.env.RESEND_FROM_EMAIL) {
+    missing.push("HACKER_FROM_EMAIL (or RESEND_FROM_EMAIL)");
+  }
+  return missing;
+}
+
+function logNotificationFailure(payload: NotifyPayload, failures: string[]) {
+  console.error("[hacker-registration-notification-failed]", {
+    registrationId: payload.registrationId,
+    failures,
+  });
+}
+
+async function addToHackerSegment(
+  resend: Resend,
+  payload: NotifyPayload,
+  segmentId: string,
+): Promise<string | null> {
+  const created = await resend.contacts
+    .create({
+      email: payload.email,
+      firstName: payload.firstName,
+      lastName: payload.lastName,
+      segments: [{ id: segmentId }],
+    })
+    .catch(() => null);
+  if (created && !created.error) return null;
+
+  try {
+    const added = await resend.contacts.segments.add({ email: payload.email, segmentId });
+    return added.error ? `Resend segment update failed: ${errorMessage(added.error)}` : null;
+  } catch (error) {
+    return `Resend segment update failed: ${errorMessage(error)}`;
+  }
+}
+
+export async function notifyHackerRegistration(payload: NotifyPayload): Promise<void> {
+  if (!process.env.RESEND_API_KEY) {
+    logNotificationFailure(payload, ["Confirmation email not sent: RESEND_API_KEY is not configured"]);
+    return;
+  }
   const resend = new Resend(process.env.RESEND_API_KEY);
-  const summaryTable = renderSummaryTable(payload);
-  const fromEmail = process.env.HACKER_FROM_EMAIL ?? process.env.RESEND_FROM_EMAIL!;
+  const fromEmail = process.env.HACKER_FROM_EMAIL || process.env.RESEND_FROM_EMAIL;
   const segmentId = process.env.HACKER_SEGMENT_ID;
 
-  const [emailResult, contactResult] = await Promise.allSettled([
-    resend.emails.send({
-      from: fromEmail,
-      to: payload.email,
-      subject: "Thanks for your interest in RevolutionUC 2027!",
-      html: `${HACKER_MESSAGE_TEMPLATE_HTML}<h3>Your submission</h3>${summaryTable}`,
-    }),
-    segmentId
-      ? resend.contacts.create({
-          email: payload.email,
-          firstName: payload.firstName,
-          lastName: payload.lastName,
-          segments: [{ id: segmentId }],
-        })
-      : Promise.resolve(null),
+  const [emailResult, segmentFailure] = await Promise.all([
+    fromEmail
+      ? resend.emails
+          .send(
+            {
+              from: fromEmail,
+              to: payload.email,
+              subject: "Registration confirmed for RevolutionUC 2027!",
+              html: `${HACKER_MESSAGE_TEMPLATE_HTML}<h3>Your registration</h3>${renderSummaryTable(payload)}`,
+            },
+            { idempotencyKey: `hacker-registration-${payload.registrationId}` },
+          )
+          .then((result) =>
+            result.error ? `Confirmation email failed: ${errorMessage(result.error)}` : null,
+          )
+          .catch((error: unknown) => `Confirmation email failed: ${errorMessage(error)}`)
+      : Promise.resolve(
+          "Confirmation email not sent: HACKER_FROM_EMAIL / RESEND_FROM_EMAIL is not configured",
+        ),
+    segmentId ? addToHackerSegment(resend, payload, segmentId) : Promise.resolve(null),
   ]);
 
-  const emailError =
-    emailResult.status === "fulfilled" ? emailResult.value.error : emailResult.reason;
-
-  if (contactResult.status === "rejected") {
-    console.error("Failed to add hacker to Resend segment", contactResult.reason);
-  } else if (contactResult.value?.error) {
-    console.error("Failed to add hacker to Resend segment", contactResult.value.error);
-  }
-
-  if (emailError) {
-    console.error("Resend email error:", emailError);
-  }
+  const failures = [emailResult, segmentFailure].filter((failure): failure is string => !!failure);
+  if (failures.length > 0) logNotificationFailure(payload, failures);
 }
