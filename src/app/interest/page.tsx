@@ -12,7 +12,6 @@ import {
   GRADUATION_YEARS,
   HACKATHON_OPTIONS,
   isPlausibleName,
-  isUniversityEmail,
   isValidHackerEmail,
   MAJOR_OPTIONS,
   MAX_HACKER_AGE,
@@ -41,7 +40,6 @@ interface Errors {
   age?: string;
   phone?: string;
   email?: string;
-  universityEmail?: string;
   school?: string;
   levelOfStudy?: string;
   otherLevelOfStudy?: string;
@@ -72,7 +70,6 @@ const SERVER_FIELD_MAP: Record<string, keyof Errors> = {
   ethnicity: "ethnicity",
   phone: "phone",
   email: "email",
-  university_email: "universityEmail",
   school: "school",
   level_of_study: "levelOfStudy",
   other_level_of_study: "otherLevelOfStudy",
@@ -203,7 +200,6 @@ export default function InterestPage() {
   const [mlhEmails, setMlhEmails] = useState(false);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [universityEmail, setUniversityEmail] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const formRef = useRef<HTMLFormElement>(null);
   const [errorFocusRequest, setErrorFocusRequest] = useState(0);
@@ -331,22 +327,6 @@ export default function InterestPage() {
     }
   }
 
-  function handleUniversityEmailChange(e: React.ChangeEvent<HTMLInputElement>) {
-    setUniversityEmail(e.target.value);
-    if (errors.universityEmail) setErrors((prev) => ({ ...prev, universityEmail: undefined }));
-  }
-
-  function handleUniversityEmailBlur() {
-    if (!universityEmail.trim()) {
-      setErrors((prev) => ({ ...prev, universityEmail: "University email is required" }));
-    } else if (!isUniversityEmail(universityEmail)) {
-      setErrors((prev) => ({
-        ...prev,
-        universityEmail: "Please use your university email ending in .edu (e.g. name@school.edu)",
-      }));
-    }
-  }
-
   function handleNameBlur(value: string, field: "firstName" | "lastName", requiredMsg: string) {
     if (!value.trim()) {
       setErrors((prev) => ({ ...prev, [field]: requiredMsg }));
@@ -405,12 +385,6 @@ export default function InterestPage() {
       next.email = "Email is required";
     } else if (!isValidHackerEmail(email)) {
       next.email = "Please enter a valid email (e.g. name@domain.com)";
-    }
-
-    if (!universityEmail.trim()) {
-      next.universityEmail = "University email is required";
-    } else if (!isUniversityEmail(universityEmail)) {
-      next.universityEmail = "Please use your university email ending in .edu (e.g. name@school.edu)";
     }
 
     if (!school) next.school = "Search for and select your school above";
@@ -473,7 +447,6 @@ export default function InterestPage() {
         ethnicity,
         phone,
         email: email.trim().toLowerCase(),
-        university_email: universityEmail.trim().toLowerCase(),
         school,
         level_of_study: levelOfStudy,
         other_level_of_study: levelOfStudy === "Other" ? otherLevelOfStudy.trim() : null,
@@ -693,19 +666,6 @@ export default function InterestPage() {
                 onBlur={handleEmailBlur}
                 maxLength={TEXT_LIMITS.email}
                 error={errors.email}
-                required
-              />
-
-              <InputField
-                name="universityEmail"
-                label="University Email"
-                type="email"
-                placeholder="e.g. alex@university.edu"
-                value={universityEmail}
-                onChange={handleUniversityEmailChange}
-                onBlur={handleUniversityEmailBlur}
-                maxLength={TEXT_LIMITS.email}
-                error={errors.universityEmail}
                 required
               />
 

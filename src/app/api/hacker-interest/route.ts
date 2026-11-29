@@ -11,7 +11,6 @@ import {
   GRADUATION_YEARS,
   HACKATHON_OPTIONS,
   isPlausibleName,
-  isUniversityEmail,
   isValidHackerEmail,
   MAJOR_OPTIONS,
   MAX_HACKER_AGE,
@@ -32,7 +31,6 @@ const REQUIRED_STRING_FIELDS = [
   "ethnicity",
   "phone",
   "email",
-  "university_email",
   "school",
   "level_of_study",
   "major",
@@ -58,7 +56,6 @@ const TEXT_LENGTHS: Record<string, number> = {
   ethnicity: 100,
   phone: 20,
   email: 320,
-  university_email: 320,
   school: 200,
   level_of_study: 200,
   other_level_of_study: 200,
@@ -197,15 +194,6 @@ export async function POST(request: Request) {
   }
   data.email = email;
 
-  const universityEmail = String(data.university_email).toLowerCase();
-  if (!isUniversityEmail(universityEmail)) {
-    return fieldError(
-      "university_email",
-      "Please enter your university email ending in .edu.",
-    );
-  }
-  data.university_email = universityEmail;
-
   const phoneDigits = String(data.phone).replace(/\D/g, "");
   if (phoneDigits.length !== 10) {
     return fieldError("phone", "Phone number must be exactly 10 digits.");
@@ -287,7 +275,7 @@ export async function POST(request: Request) {
     .from("registrations_2027")
     .insert(data)
     .select(
-      "id,first_name,last_name,age,phone,email,university_email,school,level_of_study,other_level_of_study,country",
+      "id,first_name,last_name,age,phone,email,school,level_of_study,other_level_of_study,country",
     )
     .single();
   if (error) {
@@ -311,7 +299,6 @@ export async function POST(request: Request) {
       age: String(saved.age),
       phone: saved.phone,
       email: saved.email,
-      universityEmail: saved.university_email,
       school: saved.school,
       levelOfStudy: saved.level_of_study,
       otherLevelOfStudy: saved.other_level_of_study,

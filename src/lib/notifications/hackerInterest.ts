@@ -8,7 +8,6 @@ interface NotifyPayload {
   age: string;
   phone: string;
   email: string;
-  universityEmail: string;
   school: string;
   levelOfStudy: string;
   otherLevelOfStudy: string | null;
@@ -37,7 +36,6 @@ function renderSummaryTable(payload: NotifyPayload): string {
       ${renderRow("Age", payload.age)}
       ${renderRow("Phone", payload.phone)}
       ${renderRow("Email", payload.email)}
-      ${renderRow("University Email", payload.universityEmail)}
       ${renderRow("School", payload.school)}
       ${renderRow("Level of Study", levelOfStudy)}
       ${renderRow("Country of Residence", payload.country)}
