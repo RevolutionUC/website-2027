@@ -1,7 +1,5 @@
-import { NextResponse } from "next/server";
+import "server-only";
 import { Resend } from "resend";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 interface NotifyPayload {
   firstName: string;
@@ -61,8 +59,8 @@ const HACKER_MESSAGE_TEMPLATE_HTML = `
   </p>
 `;
 
-export async function POST(request: Request) {
-  const payload: NotifyPayload = await request.json();
+export async function notifyHackerInterest(payload: NotifyPayload): Promise<void> {
+  const resend = new Resend(process.env.RESEND_API_KEY);
   const summaryTable = renderSummaryTable(payload);
   const fromEmail = process.env.HACKER_FROM_EMAIL ?? process.env.RESEND_FROM_EMAIL!;
   const segmentId = process.env.HACKER_SEGMENT_ID;
@@ -95,15 +93,5 @@ export async function POST(request: Request) {
 
   if (emailError) {
     console.error("Resend email error:", emailError);
-
-    return NextResponse.json(
-      {
-        error: "Failed to send confirmation email",
-        details: emailError.message ?? "Unknown email error"
-      },
-      { status: 502 }
-    );
   }
-
-  return NextResponse.json({ ok: true });
 }
