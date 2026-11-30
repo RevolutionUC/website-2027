@@ -8,13 +8,14 @@ export default function DriveOverlay() {
         <div className="wt">
           <small>Now passing</small>
           <b id="whereTxt">Downtown Cincinnati</b>
+          <i aria-hidden="true">
+            <u id="prog" />
+          </i>
         </div>
         <button id="nextStop" type="button" aria-label="Next stop">
           →
         </button>
       </div>
-
-      <div id="loading">Painting the city…</div>
 
       <div id="hint">
         <span id="hintTxt">Scroll down to drive</span>

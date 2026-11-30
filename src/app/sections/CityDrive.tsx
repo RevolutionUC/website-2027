@@ -4,10 +4,12 @@ import { useEffect, useRef } from "react";
 import AboutSign from "./city-drive/AboutSign";
 import CityDriveHero from "./city-drive/CityDriveHero";
 import DriveOverlay from "./city-drive/DriveOverlay";
+import ExploreMapSign from "./city-drive/ExploreMapSign";
 import FaqSign from "./city-drive/FaqSign";
 import ScheduleSign from "./city-drive/ScheduleSign";
 import SponsorsSign from "./city-drive/SponsorsSign";
 import TracksSign from "./city-drive/TracksSign";
+import { createCityDriveRenderer } from "./city-drive/CityDriveRenderer";
 
 export default function CityDrive() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -19,30 +21,12 @@ export default function CityDrive() {
   useEffect(() => {
     const canvas = canvasRef.current;
     const track = trackRef.current;
-    const stage = stageRef.current;
+    if (!canvas || !track) return;
 
-    if (!canvas || !track || !stage) return;
-
-
-    const context = canvas.getContext("2d");
-    if (!context) {
-        throw new Error("Could not creare the CityDrive canvas context.");
-    }
-
-    const resizeCanvas = () => {
-        const rect = canvas.getBoundingClientRect();
-        const pixelRatio = window.devicePixelRatio || 1;
-
-        canvas.width = Math.round(rect.width * pixelRatio);
-        canvas.height = Math.round(rect.height * pixelRatio);
-        context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    };
-
-    resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
+    const renderer = createCityDriveRenderer(canvas, track);
 
     return () => {
-        window.removeEventListener('resize', resizeCanvas);
+      renderer.destroy();
     };
   }, []);
 
@@ -60,6 +44,7 @@ export default function CityDrive() {
 
           <ScheduleSign />
           <SponsorsSign />
+          <ExploreMapSign />
           <TracksSign />
           <FaqSign />
           <AboutSign />
