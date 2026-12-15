@@ -25,9 +25,11 @@ export default function ScrollSmootherWrapper({
       "(prefers-reduced-motion: reduce)",
     ).matches;
 
-    if (isTouchDevice || prefersReducedMotion) {
-      return;
-    }
+  const hasCityDrive = document.getElementById("city-drive") !== null;
+
+  if (hasCityDrive || isTouchDevice || prefersReducedMotion) {
+    return;
+  }
 
     smootherRef.current = ScrollSmoother.create({
       smooth: 0.5,
