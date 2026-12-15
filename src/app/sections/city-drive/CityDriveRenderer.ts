@@ -1,12 +1,25 @@
-export function createCityDriveRenderer(canvas: HTMLCanvasElement, track: HTMLDivElement) {
+export function createCityDriveRenderer(
+  canvas: HTMLCanvasElement,
+  actorsCanvas: HTMLCanvasElement,
+  track: HTMLDivElement
+) {
   const context = canvas.getContext("2d");
+  const actorsContext = actorsCanvas.getContext("2d");
 
   if (!context) {
     throw new Error("Could not create the CityDrive canvas context.");
   }
+  if (!actorsContext) {
+    throw new Error("Could not create the CityDrive actors canvas context.");
+  }
   const drawingContext: CanvasRenderingContext2D = context;
+  const actorsDrawingContext: CanvasRenderingContext2D = actorsContext;
   const whereElement = document.getElementById("where");
+  const whereTextElement = document.getElementById("whereTxt");
   const progressBar = document.getElementById("prog");
+  const heroElement = document.getElementById("hero");
+  const hintElement = document.getElementById("hint");
+  const headerElement = document.querySelector<HTMLElement>("header");
   const RS = 3;
   let seed = 5;
   let skySnapshot: HTMLCanvasElement | null = null;
@@ -17,10 +30,13 @@ export function createCityDriveRenderer(canvas: HTMLCanvasElement, track: HTMLDi
   let streetImage: HTMLImageElement | null = null;
   let bridgeImage: HTMLImageElement | null = null;
   let sidewalkImage: HTMLImageElement | null = null;
+  let streetLampImage: HTMLImageElement | null = null;
+  let glowImage: HTMLImageElement | null = null;
   let roadImage: HTMLImageElement | null = null;
   let carImages: (HTMLImageElement | null)[] = [];
   let previousCameraX = 0;
   let personImages: (HTMLImageElement | null)[] = [];
+  let footballImage: HTMLImageElement | null = null;
 
   const trafficCars = [
   { imageIndex: 0, speed: 36, phase: 0.1 },
@@ -29,16 +45,38 @@ export function createCityDriveRenderer(canvas: HTMLCanvasElement, track: HTMLDi
 ];
 
 const sidewalkPeople = [
-  { imageIndex: 0, direction: 1, speed: 5, phase: 0.04 },
-  { imageIndex: 1, direction: -1, speed: 6, phase: 0.19 },
-  { imageIndex: 2, direction: 1, speed: 4, phase: 0.34 },
-  { imageIndex: 3, direction: -1, speed: 5, phase: 0.49 },
-  { imageIndex: 4, direction: 1, speed: 6, phase: 0.64 },
-  { imageIndex: 5, direction: -1, speed: 4, phase: 0.79 },
+  { direction: 1, speed: 5, phase: 0.04, color: "#0f2b38" },
+  { direction: -1, speed: 6, phase: 0.19, color: "#13404f" },
+  { direction: 1, speed: 4, phase: 0.34, color: "#1b4a5e" },
+  { direction: -1, speed: 5, phase: 0.49, color: "#173f52" },
 ];
 
 let currentCameraX = 0;
 let animationFrameId: number | null = null;
+const roadsideSignDefinitions = [
+  { id: "sched", progress: 0.16, anchorUnits: 144, pole: true },
+  { id: "about", progress: 0.31, anchorUnits: 144, pole: true },
+  { id: "spon", progress: 0.46, anchorUnits: 118, pole: false },
+  { id: "tracks", progress: 0.61, anchorUnits: 144, pole: false },
+  { id: "faq", progress: 0.76, anchorUnits: 144, pole: true },
+  { id: "subway", progress: 0.91, anchorUnits: 144, pole: false },
+];
+const locationStops = [
+  { progress: 0.16, label: "Schedule" },
+  { progress: 0.31, label: "About us" },
+  { progress: 0.46, label: "Our sponsors" },
+  { progress: 0.61, label: "Tracks" },
+  { progress: 0.76, label: "FAQ" },
+  { progress: 0.91, label: "Explore Rev UC" },
+];
+let roadsideSigns: {
+  element: HTMLElement;
+  progress: number;
+  worldX: number;
+  anchorY: number;
+  width: number;
+  scale: number;
+}[] = [];
 
   function rnd(): number {
     seed = (seed * 16807) % 2147483647;
@@ -46,6 +84,7 @@ let animationFrameId: number | null = null;
   }
 
 function drawCarSprite(
+  context: CanvasRenderingContext2D,
   sprite: HTMLImageElement,
   x: number,
   y: number,
@@ -54,56 +93,100 @@ function drawCarSprite(
   wheelAngle: number,
   showHeadlights: boolean
 ): void {
-  drawingContext.save();
-  drawingContext.translate(x, y);
-  drawingContext.scale(direction * scale, scale);
+  context.save();
+  context.translate(x, y);
+  context.scale(direction * scale, scale);
 
-  drawingContext.globalAlpha = 0.35;
-  drawingContext.fillStyle = "#0c0618";
-  drawingContext.beginPath();
-  drawingContext.ellipse(0, 0.5, 18, 2.2, 0, 0, Math.PI * 2);
-  drawingContext.fill();
-  drawingContext.globalAlpha = 1;
+  context.globalAlpha = 0.35;
+  context.fillStyle = "#0c0618";
+  context.beginPath();
+  context.ellipse(0, 0.5, 18, 2.2, 0, 0, Math.PI * 2);
+  context.fill();
+  context.globalAlpha = 1;
 
-  drawingContext.drawImage(sprite, -17, -18, 34, 20);
+  context.drawImage(sprite, -17, -18, 34, 20);
 
   for (const wheelX of [-9, 8]) {
-    drawingContext.fillStyle = "#1c1228";
-    drawingContext.beginPath();
-    drawingContext.arc(wheelX, -3, 3, 0, Math.PI * 2);
-    drawingContext.fill();
+    context.fillStyle = "#1c1228";
+    context.beginPath();
+    context.arc(wheelX, -3, 3, 0, Math.PI * 2);
+    context.fill();
 
-    drawingContext.fillStyle = "#d8c8e8";
-    drawingContext.beginPath();
-    drawingContext.arc(wheelX, -3, 1.4, 0, Math.PI * 2);
-    drawingContext.fill();
+    context.fillStyle = "#d8c8e8";
+    context.beginPath();
+    context.arc(wheelX, -3, 1.4, 0, Math.PI * 2);
+    context.fill();
 
-    drawingContext.strokeStyle = "#1c1228";
-    drawingContext.lineWidth = 0.5;
-    drawingContext.beginPath();
-    drawingContext.moveTo(
+    context.strokeStyle = "#1c1228";
+    context.lineWidth = 0.5;
+    context.beginPath();
+    context.moveTo(
       wheelX + Math.cos(wheelAngle) * 1.4,
       -3 + Math.sin(wheelAngle) * 1.4
     );
-    drawingContext.lineTo(
+    context.lineTo(
       wheelX - Math.cos(wheelAngle) * 1.4,
       -3 - Math.sin(wheelAngle) * 1.4
     );
-    drawingContext.stroke();
+    context.stroke();
   }
 
   if (showHeadlights) {
-    drawingContext.globalCompositeOperation = "lighter";
-    drawingContext.fillStyle = "rgba(255, 220, 140, 0.14)";
-    drawingContext.beginPath();
-    drawingContext.moveTo(17, -9);
-    drawingContext.lineTo(48, -15);
-    drawingContext.lineTo(48, -2);
-    drawingContext.closePath();
-    drawingContext.fill();
+    context.globalCompositeOperation = "lighter";
+    context.fillStyle = "rgba(255, 220, 140, 0.14)";
+    context.beginPath();
+    context.moveTo(17, -9);
+    context.lineTo(48, -15);
+    context.lineTo(48, -2);
+    context.closePath();
+    context.fill();
   }
 
-  drawingContext.restore();
+  context.restore();
+}
+
+function drawWalkingPerson(
+  context: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  direction: number,
+  scale: number,
+  phase: number,
+  color: string
+): void {
+  const stride = Math.sin(phase) * 2.5;
+  const armSwing = Math.sin(phase + Math.PI) * 1.8;
+
+  context.save();
+  context.translate(x, baseY);
+  context.scale(direction * scale, scale);
+  context.lineCap = "round";
+  context.lineWidth = 1.3;
+  context.strokeStyle = "#0b2430";
+
+  context.beginPath();
+  context.moveTo(0, -5.5);
+  context.lineTo(stride, 0);
+  context.moveTo(0, -5.5);
+  context.lineTo(-stride, 0);
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(0, -9.5);
+  context.lineTo(armSwing, -6);
+  context.moveTo(0, -9.5);
+  context.lineTo(-armSwing, -6);
+  context.stroke();
+
+  context.fillStyle = color;
+  context.beginPath();
+  context.ellipse(0, -8, 1.8, 3, 0, 0, Math.PI * 2);
+  context.fill();
+
+  context.beginPath();
+  context.arc(0.4, -12, 1.5, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
 }
 
   function mk(w: number, h: number) {
@@ -446,53 +529,52 @@ if (
       tileWidth + 0.5,
       sidewalkHeight
     );
+
+    if (
+      streetLampImage &&
+      streetLampImage.complete &&
+      streetLampImage.naturalWidth > 0
+    ) {
+      const lampWidth = (streetLampImage.naturalWidth / RS) * unitScale;
+      const lampHeight = (streetLampImage.naturalHeight / RS) * unitScale;
+      const glowSize = glowImage
+        ? (glowImage.naturalWidth / RS) * unitScale
+        : 0;
+      const lampBaseY = sidewalkY + sidewalkHeight;
+
+      for (let lampIndex = 0; lampIndex < 3; lampIndex += 1) {
+        const lampX = tileX + (60 + lampIndex * 120) * unitScale;
+        const lampY = lampBaseY - lampHeight;
+
+        if (glowImage?.complete && glowImage.naturalWidth > 0) {
+          const pulse =
+            0.2 +
+            (Math.sin(performance.now() / 750 + lampIndex) + 1) * 0.05;
+          drawingContext.save();
+          drawingContext.globalAlpha = pulse;
+          drawingContext.globalCompositeOperation = "lighter";
+          drawingContext.drawImage(
+            glowImage,
+            lampX + 5 * unitScale - glowSize / 2,
+            lampY + 10 * unitScale - glowSize / 2,
+            glowSize,
+            glowSize
+          );
+          drawingContext.restore();
+        }
+
+        drawingContext.drawImage(
+          streetLampImage,
+          lampX - lampWidth / 3,
+          lampY,
+          lampWidth,
+          lampHeight
+        );
+      }
+    }
+
     tileX += tileWidth;
   }
-}
-const peopleTime = performance.now() / 1000;
-const personWidth = 16 * unitScale;
-const personHeight = 18 * unitScale;
-const sidewalkY = roadTop - sidewalkHeight;
-const personCycleWidth = rect.width + personWidth;
-
-for (const person of sidewalkPeople) {
-  const sprite = personImages[person.imageIndex];
-
-  if (!sprite || !sprite.complete || sprite.naturalWidth === 0) {
-    continue;
-  }
-
-  const travel =
-    (peopleTime * person.speed * unitScale +
-      personCycleWidth * person.phase) %
-    personCycleWidth;
-  const personX =
-    person.direction === 1 ? travel - personWidth : rect.width - travel;
-  const personY = sidewalkY + sidewalkHeight - personHeight;
-
-  drawingContext.save();
-
-  if (person.direction === -1) {
-    drawingContext.translate(personX + personWidth, personY);
-    drawingContext.scale(-1, 1);
-    drawingContext.drawImage(
-      sprite,
-      0,
-      0,
-      personWidth,
-      personHeight
-    );
-  } else {
-    drawingContext.drawImage(
-      sprite,
-      personX,
-      personY,
-      personWidth,
-      personHeight
-    );
-  }
-
-  drawingContext.restore();
 }
   if (
   roadImage &&
@@ -515,38 +597,6 @@ for (const person of sidewalkPeople) {
   }
 }
 
-const trafficTime = performance.now() / 1000;
-const trafficCarWidth = 34 * unitScale;
-const trafficCarHeight = 20 * unitScale;
-const trafficRoadHeight = rect.height - roadTop;
-const cycleWidth = rect.width + trafficCarWidth;
-const trafficY =
-  roadTop + (trafficRoadHeight - trafficCarHeight) * 0.25;
-
-for (const traffic of trafficCars) {
-  const sprite = carImages[traffic.imageIndex];
-
-  if (!sprite || !sprite.complete || sprite.naturalWidth === 0) {
-    continue;
-  }
-
-  const x =
-    rect.width -
-    ((trafficTime * traffic.speed * unitScale +
-      cycleWidth * traffic.phase) %
-      cycleWidth);
-
-  drawCarSprite(
-    sprite,
-    x + trafficCarWidth / 2,
-    trafficY + 18 * unitScale,
-    -1,
-    unitScale,
-    trafficTime * 8,
-    true
-  );
-}
-
 const playerCar = carImages[2];
 
 if (
@@ -567,6 +617,7 @@ if (
     22 * unitScale -
     carWidth / 2;
   drawCarSprite(
+    drawingContext,
     playerCar,
     playerX + carWidth / 2,
     roadTop +
@@ -582,6 +633,280 @@ if (
 
 }
 
+function paintActors(now: number, cameraX: number): void {
+  const rect = actorsCanvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+
+  actorsDrawingContext.clearRect(0, 0, rect.width, rect.height);
+
+  const unitScale = rect.height / 180;
+  const groundY = 138 * unitScale;
+  const sidewalkHeight = 50 * unitScale;
+  const roadTop = groundY + 10 * unitScale;
+  const sidewalkY = roadTop - sidewalkHeight;
+  const personWidth = 16 * unitScale;
+  const personHeight = 18 * unitScale;
+  const peopleTime = now / 1000;
+  const personCycleWidth = rect.width + personWidth;
+  const worldWidth = rect.width * 6;
+
+  for (const person of sidewalkPeople) {
+    const travel =
+      (peopleTime * person.speed * unitScale +
+        rect.width * person.phase) %
+      personCycleWidth;
+    const localX =
+      person.direction === 1 ? travel - personWidth : rect.width - travel;
+    const personY = sidewalkY + sidewalkHeight - personHeight;
+    const walkPhase =
+      peopleTime * person.speed * 1.15 + person.phase * Math.PI * 2;
+
+    for (let worldX = localX; worldX < worldWidth; worldX += personCycleWidth) {
+      const personX = worldX - cameraX;
+      if (personX + personWidth <= 0 || personX >= rect.width) continue;
+
+      drawWalkingPerson(
+        actorsDrawingContext,
+        personX + personWidth / 2,
+        personY + personHeight,
+        person.direction,
+        unitScale,
+        walkPhase,
+        person.color
+      );
+    }
+  }
+
+  const redFan = personImages[4];
+  const orangeFan = personImages[5];
+
+  if (
+    footballImage?.complete &&
+    footballImage.naturalWidth > 0 &&
+    redFan?.complete &&
+    redFan.naturalWidth > 0 &&
+    orangeFan?.complete &&
+    orangeFan.naturalWidth > 0
+  ) {
+    const fanGap = rect.width * 0.16;
+    const leftX = worldWidth * 0.5 - fanGap / 2 - cameraX;
+    const rightX = leftX + fanGap;
+    const personY = sidewalkY + sidewalkHeight - personHeight;
+    const tossPhase = (peopleTime % 2.4) / 2.4;
+    const flightProgress =
+      tossPhase < 0.5 ? tossPhase * 2 : (1 - tossPhase) * 2;
+    const ballWidth = 6 * unitScale;
+    const ballHeight = 4 * unitScale;
+    const ballX =
+      leftX +
+      personWidth / 2 +
+      (rightX - leftX) * flightProgress;
+    const ballY =
+      personY +
+      personHeight * 0.55 -
+      Math.sin(Math.PI * flightProgress) * 8 * unitScale;
+
+    actorsDrawingContext.drawImage(
+      redFan,
+      leftX,
+      personY,
+      personWidth,
+      personHeight
+    );
+
+    actorsDrawingContext.save();
+    actorsDrawingContext.translate(rightX + personWidth, personY);
+    actorsDrawingContext.scale(-1, 1);
+    actorsDrawingContext.drawImage(
+      orangeFan,
+      0,
+      0,
+      personWidth,
+      personHeight
+    );
+    actorsDrawingContext.restore();
+
+    actorsDrawingContext.drawImage(
+      footballImage,
+      ballX - ballWidth / 2,
+      ballY - ballHeight / 2,
+      ballWidth,
+      ballHeight
+    );
+  }
+
+  const trafficTime = peopleTime;
+  const trafficCarWidth = 34 * unitScale;
+  const trafficRoadHeight = rect.height - roadTop;
+  const cycleWidth = rect.width + trafficCarWidth;
+  const trafficY =
+    roadTop + (trafficRoadHeight - 20 * unitScale) * 0.25;
+
+  for (const traffic of trafficCars) {
+    const sprite = carImages[traffic.imageIndex];
+    if (!sprite || !sprite.complete || sprite.naturalWidth === 0) continue;
+
+    const travel =
+      (trafficTime * traffic.speed * unitScale +
+        rect.width * traffic.phase) %
+      cycleWidth;
+    const localX = rect.width - travel;
+
+    for (let worldX = localX; worldX < worldWidth; worldX += cycleWidth) {
+      const x = worldX - cameraX;
+      if (x + trafficCarWidth <= 0 || x >= rect.width) continue;
+
+      drawCarSprite(
+        actorsDrawingContext,
+        sprite,
+        x + trafficCarWidth / 2,
+        trafficY + 18 * unitScale,
+        -1,
+        unitScale,
+        trafficTime * 8,
+        true
+      );
+    }
+  }
+}
+
+function fitRoadsideSigns(): void {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+
+  const unitScale = rect.height / 180;
+  const topPadding =
+    Math.max(
+      rect.height * 0.35,
+      headerElement?.getBoundingClientRect().bottom ?? 0,
+      whereElement?.getBoundingClientRect().bottom ?? 0
+    ) + 18;
+  const maxScale = Math.min(
+    1.4,
+    Math.max(1, unitScale / 3.8, rect.width < 600 ? 1 : rect.width / 680)
+  );
+  roadsideSigns = [];
+
+  for (const definition of roadsideSignDefinitions) {
+    const element = document.getElementById(definition.id);
+    if (!element) {
+      console.error(`Could not find the CityDrive ${definition.id} sign.`);
+      continue;
+    }
+
+    element.style.display = "block";
+    element.style.transform = "none";
+    element.style.setProperty("--pole", "0px");
+
+    const anchorY = definition.anchorUnits * unitScale;
+    const availableHeight = Math.max(1, anchorY - topPadding);
+    const heightWithoutPole = element.offsetHeight;
+    if (definition.pole) {
+      const poleHeight = Math.max(
+        26,
+        Math.min(170, (availableHeight - heightWithoutPole) * 0.6)
+      );
+      element.style.setProperty("--pole", `${poleHeight}px`);
+    }
+
+    const width = element.offsetWidth;
+    const height = element.offsetHeight;
+    if (width === 0 || height === 0) {
+      console.error(`Could not measure the CityDrive ${definition.id} sign.`);
+      element.style.display = "none";
+      continue;
+    }
+
+    const scale = Math.max(
+      0.5,
+      Math.min(maxScale, (rect.width * 0.96) / width, availableHeight / height)
+    );
+
+    element.style.transformOrigin = "50% 100%";
+    element.style.display = "none";
+    roadsideSigns.push({
+      element,
+      progress: definition.progress,
+      worldX: 0,
+      anchorY,
+      width: width * scale,
+      scale,
+    });
+  }
+
+  const cameraTravel = rect.width * 5;
+  const firstCenter = rect.width / 2 + cameraTravel * 0.05;
+  const lastCenter = rect.width / 2 + cameraTravel;
+  const signGap = 28;
+  const signGaps: number[] = [];
+
+  for (let index = 0; index < roadsideSigns.length - 1; index += 1) {
+    signGaps.push(
+      (roadsideSigns[index].width + roadsideSigns[index + 1].width) / 2 +
+        signGap
+    );
+  }
+
+  const requiredSpan = signGaps.reduce((total, gap) => total + gap, 0);
+  const availableSpan = lastCenter - firstCenter;
+  if (requiredSpan > availableSpan) {
+    const fixedGap = signGap * signGaps.length;
+    const widthSpan = requiredSpan - fixedGap;
+    const compression = Math.max(
+      0.5,
+      (availableSpan - fixedGap) / Math.max(1, widthSpan)
+    );
+
+    for (const sign of roadsideSigns) {
+      sign.width *= compression;
+      sign.scale *= compression;
+    }
+  }
+
+  for (let index = 0; index < signGaps.length; index += 1) {
+    signGaps[index] =
+      (roadsideSigns[index].width + roadsideSigns[index + 1].width) / 2 +
+      signGap;
+  }
+
+  let previousCenter = firstCenter;
+  for (let index = 0; index < roadsideSigns.length; index += 1) {
+    const sign = roadsideSigns[index];
+    const preferredCenter =
+      rect.width / 2 + sign.progress * cameraTravel;
+    const minimumCenter =
+      index === 0 ? firstCenter : previousCenter + signGaps[index - 1];
+    const remainingSpan = signGaps
+      .slice(index)
+      .reduce((total, gap) => total + gap, 0);
+    const maximumCenter = lastCenter - remainingSpan;
+    sign.worldX = Math.max(
+      minimumCenter,
+      Math.min(preferredCenter, maximumCenter)
+    );
+    previousCenter = sign.worldX;
+  }
+}
+
+function positionRoadsideSigns(cameraX: number): void {
+  const rect = canvas.getBoundingClientRect();
+
+  for (const sign of roadsideSigns) {
+    const screenX = sign.worldX - cameraX;
+    if (
+      screenX < -sign.width * 0.6 ||
+      screenX > rect.width + sign.width * 0.6
+    ) {
+      sign.element.style.display = "none";
+      continue;
+    }
+
+    sign.element.style.display = "block";
+    sign.element.style.left = `${screenX}px`;
+    sign.element.style.top = `${sign.anchorY}px`;
+    sign.element.style.transform = `translate(-50%, -100%) scale(${sign.scale})`;
+  }
+}
 
 
   function updateScrollProgress(): void {
@@ -599,10 +924,27 @@ if (
   if (whereElement) {
     whereElement.classList.toggle("on", progress > 0.02);
   }
+  if (whereTextElement) {
+    let activeLocation = locationStops[0];
+    for (const stop of locationStops) {
+      if (progress < stop.progress) break;
+      activeLocation = stop;
+    }
+    whereTextElement.textContent = activeLocation.label;
+  }
+
+  if (heroElement) {
+    heroElement.style.opacity = `${Math.max(0, 1 - progress * 9)}`;
+    heroElement.style.pointerEvents = progress > 0.1 ? "none" : "auto";
+  }
+  if (hintElement) {
+    hintElement.style.opacity = `${Math.max(0, 1 - progress * 12)}`;
+  }
 
   currentCameraX =
     progress * canvas.getBoundingClientRect().width * 5;
   paintCity(currentCameraX);
+  positionRoadsideSigns(currentCameraX);
 }
 
 
@@ -614,6 +956,11 @@ if (
     canvas.height = Math.round(rect.height * pixelRatio);
     drawingContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
+    actorsCanvas.width = Math.round(rect.width * pixelRatio);
+    actorsCanvas.height = Math.round(rect.height * pixelRatio);
+    actorsDrawingContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+    fitRoadsideSigns();
     paintSunset();
     cacheSky();
     updateScrollProgress();
@@ -653,6 +1000,7 @@ function animateCars(now: number): void {
       : 0;
 
   paintCity(currentCameraX, playerBob);
+  paintActors(now, currentCameraX);
   animationFrameId = window.requestAnimationFrame(animateCars);
 }
 
@@ -687,6 +1035,22 @@ loadedSidewalk.onerror = () => {
   console.error("Could not load the CityDrive sidewalk image.");
 };
 loadedSidewalk.src = "/city-drive/07-sidewalk-tile.png";
+
+const loadedStreetLamp = new Image();
+streetLampImage = loadedStreetLamp;
+loadedStreetLamp.onload = updateScrollProgress;
+loadedStreetLamp.onerror = () => {
+  console.error("Could not load the CityDrive street lamp image.");
+};
+loadedStreetLamp.src = "/city-drive/effects/street-lamp.png";
+
+const loadedGlow = new Image();
+glowImage = loadedGlow;
+loadedGlow.onload = updateScrollProgress;
+loadedGlow.onerror = () => {
+  console.error("Could not load the CityDrive lamp glow image.");
+};
+loadedGlow.src = "/city-drive/effects/glow.png";
 
 const loadedRoad = new Image();
 roadImage = loadedRoad;
@@ -737,6 +1101,45 @@ personSpriteNames.forEach((name, index) => {
   image.src = `/city-drive/people/person-${name}.png`;
 });
 
+const loadedFootball = new Image();
+footballImage = loadedFootball;
+loadedFootball.onload = updateScrollProgress;
+loadedFootball.onerror = () => {
+  console.error("Could not load the CityDrive football image.");
+};
+loadedFootball.src = "/city-drive/people/football.png";
+
+const previousButton = document.getElementById("prevStop");
+const nextButton = document.getElementById("nextStop");
+
+function goToStop(direction: 1 | -1) {
+  const cameraRange = canvas.getBoundingClientRect().width * 5;
+  const progress = cameraRange > 0 ? currentCameraX / cameraRange : 0;
+
+  const stop =
+    direction === 1
+      ? locationStops.find((item) => item.progress > progress + 0.01)
+      : [...locationStops]
+          .reverse()
+          .find((item) => item.progress < progress - 0.01);
+
+  if (!stop) return;
+
+  const trackTop = window.scrollY + track.getBoundingClientRect().top;
+  const maxScroll = Math.max(1, track.offsetHeight - window.innerHeight);
+
+  window.scrollTo({
+    top: trackTop + stop.progress * maxScroll,
+    behavior: "smooth",
+  });
+}
+
+const goToPreviousStop = () => goToStop(-1);
+const goToNextStop = () => goToStop(1);
+
+previousButton?.addEventListener("click", goToPreviousStop);
+nextButton?.addEventListener("click", goToNextStop);
+
   resize();
   animationFrameId = window.requestAnimationFrame(animateCars);
   window.addEventListener("resize", resize);
@@ -750,6 +1153,8 @@ personSpriteNames.forEach((name, index) => {
       if (animationFrameId !== null) {
         window.cancelAnimationFrame(animationFrameId);
       }
+      previousButton?.removeEventListener("click", goToPreviousStop);
+      nextButton?.removeEventListener("click", goToNextStop);
     },
   };
 }

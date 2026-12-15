@@ -42,6 +42,7 @@
 
 .city-drive #skyband,
 .city-drive #cv,
+.city-drive #actors,
 .city-drive #blend {
   position: absolute;
   left: 0;
@@ -67,6 +68,11 @@
 
 .city-drive #cv {
   z-index: 3;
+}
+
+.city-drive #actors {
+  z-index: 4;
+  pointer-events: none;
 }
 
 /* Hero */
@@ -272,6 +278,56 @@
     top: 72px;
   }
 
+  .city-drive .s-sched {
+    width: 300px;
+  }
+
+  .city-drive .arrowsign .script {
+    font-size: 44px;
+  }
+
+  .city-drive .board {
+    background: repeating-linear-gradient(#fbf7ec 0 37px, #d8d0bd 37px 38px);
+  }
+
+  .city-drive .board li {
+    display: block;
+    padding: 3px 0 2px;
+    font-size: 11.5px;
+    line-height: 16px;
+    white-space: normal;
+  }
+
+  .city-drive .board li b {
+    display: block;
+  }
+
+  .city-drive .s-spon .logos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .city-drive .s-trk {
+    width: 300px;
+  }
+
+  .city-drive .tiles span {
+    width: 32px;
+    height: 40px;
+    font-size: 23px;
+  }
+
+  .city-drive .s-trk ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .city-drive .s-faq {
+    width: 300px;
+  }
+
+  .city-drive .iri {
+    font-size: 52px;
+  }
+
   .city-drive .cta {
     flex-direction: column;
   }
@@ -420,6 +476,305 @@
 .city-drive .board li b {
   color: #b3261e;
   font-weight: 900;
+}
+
+/* About sign */
+.city-drive .s-about {
+  display: flex;
+  width: 300px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.city-drive .enamel {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  overflow: hidden;
+  padding: 12px 16px 0;
+  border: 5px solid #12383f;
+  border-radius: 8px;
+  background: linear-gradient(#fffaf0, #f1e4c6);
+  box-shadow:
+    inset 0 0 0 3px #f6ecd6,
+    inset 0 0 0 5px #c9a24a,
+    0 6px 0 rgba(11, 36, 48, 0.35);
+}
+
+.city-drive .enamel .script {
+  margin: 2px 0 8px 2px;
+  color: #14363d;
+  font-size: 50px;
+  text-shadow: 2px 2px 0 #fff, 3px 3px 0 rgba(20, 54, 61, 0.2);
+  transform: rotate(-5deg);
+  transform-origin: left center;
+}
+
+.city-drive .skyl {
+  display: block;
+  width: calc(100% + 32px);
+  height: 44px;
+  margin: 0 -16px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0 5%,
+      #1b5367 5% 13%,
+      transparent 13% 17%,
+      #1b5367 17% 23%,
+      transparent 23% 29%,
+      #1b5367 29% 42%,
+      transparent 42% 48%,
+      #1b5367 48% 58%,
+      transparent 58% 64%,
+      #1b5367 64% 77%,
+      transparent 77% 82%,
+      #1b5367 82% 94%,
+      transparent 94%
+    ),
+    linear-gradient(to top, #1b5367 0 20px, transparent 20px);
+}
+
+.city-drive .s-about .bulbs {
+  width: 90%;
+  margin-top: -3px;
+  border-radius: 0 0 12px 12px;
+}
+
+.city-drive .s-about .in {
+  padding: 10px 14px;
+  border-radius: 4px;
+  background: #fff3e2;
+  box-shadow: inset 0 0 0 2px #c9a24a;
+  color: #0b2430;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.city-drive .s-about .in p {
+  margin: 0;
+}
+
+/* Sponsor sign */
+.city-drive .s-spon {
+  position: relative;
+  width: min(560px, 92vw);
+  padding-top: 40px;
+}
+
+.city-drive .s-spon::before,
+.city-drive .s-spon::after {
+  position: absolute;
+  top: 0;
+  width: 4px;
+  height: 42px;
+  background: #0f3342;
+  content: "";
+}
+
+.city-drive .s-spon::before {
+  left: 15%;
+}
+
+.city-drive .s-spon::after {
+  right: 15%;
+}
+
+.city-drive .neonbox {
+  padding: 12px 18px 18px;
+  border-radius: 12px;
+  background: radial-gradient(120% 140% at 50% 0, #173844, #0a1b22);
+  box-shadow:
+    0 0 0 3px #ffb08a,
+    0 0 0 6px #0a1b22,
+    0 0 20px rgba(255, 122, 61, 0.5),
+    inset 0 0 20px rgba(255, 122, 61, 0.22);
+}
+
+.city-drive .neon {
+  margin: 0 0 12px;
+  color: #fff4ec;
+  font-size: clamp(2rem, 4vw, 3rem);
+  text-align: center;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 8px #ff9a5a,
+    0 0 18px #ff6a2a,
+    0 0 34px #ff4a1a;
+}
+
+.city-drive .s-spon .logos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.city-drive .s-spon .logos div {
+  display: grid;
+  height: clamp(52px, 6vw, 82px);
+  place-items: center;
+  border-radius: 6px;
+  background: linear-gradient(#fffaf0, #eee0c0);
+  box-shadow: inset 0 0 0 2px #c9a24a;
+  color: #1b5367;
+  font: 800 15px Arial, sans-serif;
+  letter-spacing: 0.06em;
+}
+
+/* Tracks sign */
+.city-drive .s-trk {
+  display: flex;
+  width: 540px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.city-drive .s-trk .bulbs {
+  width: 100%;
+}
+
+.city-drive .s-trk .in {
+  padding: 14px 16px 10px;
+  border-radius: 6px;
+  background: linear-gradient(#123a46, #0c2a33);
+  box-shadow: inset 0 0 0 2px #071a20;
+}
+
+.city-drive .tiles {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+
+.city-drive .tiles span {
+  display: grid;
+  width: 40px;
+  height: 48px;
+  place-items: center;
+  border-radius: 4px;
+  background: linear-gradient(#fffaf0, #ece0c4);
+  box-shadow:
+    inset 0 0 0 2px #c9a24a,
+    0 3px 0 rgba(0, 0, 0, 0.35);
+  color: #c4302b;
+  font: 900 30px/1 "Arial Black", "Arial Bold", Arial, sans-serif;
+}
+
+.city-drive .s-trk ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.city-drive .s-trk li {
+  padding: 9px 12px;
+  border: 1.5px solid rgba(255, 196, 107, 0.55);
+  border-radius: 8px;
+  background: rgba(255, 243, 226, 0.05);
+  color: #fff3e2;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.city-drive .s-trk li b {
+  display: block;
+  color: #ffc46b;
+  font-size: 15px;
+}
+
+.city-drive .s-trk .legs i {
+  width: 18px;
+}
+
+/* FAQ sign */
+.city-drive .s-faq {
+  display: flex;
+  width: 420px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.city-drive .truss {
+  width: 100%;
+  padding: 6px 12px 4px;
+  border-top: 2px solid rgba(205, 220, 225, 0.75);
+  border-bottom: 2px solid rgba(205, 220, 225, 0.75);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 22px,
+      rgba(205, 220, 225, 0.5) 22px 24px
+    ),
+    linear-gradient(
+      transparent calc(50% - 1px),
+      rgba(205, 220, 225, 0.5) calc(50% - 1px) calc(50% + 1px),
+      transparent calc(50% + 1px)
+    );
+  text-align: center;
+}
+
+.city-drive .iri {
+  display: inline-block;
+  background: linear-gradient(
+    100deg,
+    #ff9a5a 0%,
+    #ffd27a 22%,
+    #7fd3e0 46%,
+    #9b8cff 68%,
+    #ff7ab0 90%
+  );
+  background-clip: text;
+  color: transparent;
+  font: 900 66px/1 "Arial Black", "Arial Bold", Arial, sans-serif;
+  letter-spacing: 0.06em;
+  -webkit-background-clip: text;
+  -webkit-text-stroke: 3px #fff;
+  filter: drop-shadow(0 3px 0 rgba(11, 36, 48, 0.45));
+}
+
+.city-drive .fpanel {
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 16px 8px;
+  border-radius: 10px;
+  background: linear-gradient(#123a46, #0c2a33);
+  box-shadow:
+    inset 0 0 0 2px #2c6e8a,
+    0 6px 0 rgba(11, 36, 48, 0.35);
+  color: #fff3e2;
+}
+
+.city-drive .fpanel dl {
+  margin: 0;
+}
+
+.city-drive .fpanel dt {
+  color: #ffc46b;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+
+.city-drive .fpanel dd {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+.city-drive .sample {
+  display: block;
+  margin-top: 6px;
+  color: #ffd9a0;
+  font-size: 12px;
+  opacity: 0.8;
+  text-align: center;
+}
+
+.city-drive .s-faq .post {
+  margin-top: -1px;
 }
 
 .city-drive #subway {

@@ -13,6 +13,7 @@ import { createCityDriveRenderer } from "./city-drive/CityDriveRenderer";
 
 export default function CityDrive() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const actorsCanvasRef = useRef<HTMLCanvasElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -20,10 +21,11 @@ export default function CityDrive() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
+    const actorsCanvas = actorsCanvasRef.current;
     const track = trackRef.current;
-    if (!canvas || !track) return;
+    if (!canvas || !actorsCanvas || !track) return;
 
-    const renderer = createCityDriveRenderer(canvas, track);
+    const renderer = createCityDriveRenderer(canvas, actorsCanvas, track);
 
     return () => {
       renderer.destroy();
@@ -41,6 +43,11 @@ export default function CityDrive() {
             aria-label="Hand-painted Cincinnati street at sunset"
           />
           <div id="blend" aria-hidden="true" />
+          <canvas
+            ref={actorsCanvasRef}
+            id="actors"
+            aria-hidden="true"
+          />
 
           <ScheduleSign />
           <SponsorsSign />
