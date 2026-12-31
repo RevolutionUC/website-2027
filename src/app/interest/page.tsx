@@ -12,8 +12,11 @@ import {
   GRADUATION_YEARS,
   HACKATHON_OPTIONS,
   isPlausibleName,
+  isPlausibleSchool,
   isValidHackerEmail,
   MAJOR_OPTIONS,
+  normalizeSchoolName,
+  OTHER_SCHOOL,
   MAX_HACKER_AGE,
   MAX_RESUME_SIZE,
   MIN_HACKER_AGE,
@@ -41,6 +44,7 @@ interface Errors {
   phone?: string;
   email?: string;
   school?: string;
+  otherSchool?: string;
   levelOfStudy?: string;
   otherLevelOfStudy?: string;
   country?: string;
@@ -71,6 +75,7 @@ const SERVER_FIELD_MAP: Record<string, keyof Errors> = {
   phone: "phone",
   email: "email",
   school: "school",
+  other_school: "otherSchool",
   level_of_study: "levelOfStudy",
   other_level_of_study: "otherLevelOfStudy",
   major: "major",
@@ -102,11 +107,18 @@ function SchoolCombobox({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const filtered = query.trim()
-    ? SCHOOL_OPTIONS.filter((s) =>
-      s.toLowerCase().includes(query.toLowerCase())
-    ).slice(0, 100)
-    : SCHOOL_OPTIONS.slice(0, 100);
+  const trimmedQuery = query.trim().toLowerCase();
+  const filtered = (trimmedQuery
+    ? SCHOOL_OPTIONS
+      .map((s) => ({ s, i: s.toLowerCase().indexOf(trimmedQuery) }))
+      .filter((x) => x.i !== -1)
+      .sort((a, b) =>
+        (a.i === 0 ? 0 : 1) - (b.i === 0 ? 0 : 1) || a.i - b.i || a.s.localeCompare(b.s)
+      )
+      .map((x) => x.s)
+    : SCHOOL_OPTIONS
+  ).slice(0, 100);
+  if (!filtered.includes(OTHER_SCHOOL)) filtered.push(OTHER_SCHOOL);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -132,7 +144,7 @@ function SchoolCombobox({
       </label>
       <input
         type="text"
-        placeholder="Search for your school..."
+        placeholder="Your University"
         value={query}
         autoComplete="off"
         onFocus={() => setOpen(true)}
@@ -192,6 +204,7 @@ export default function InterestPage() {
   const [addNotes, setAddNotes] = useState("");
 
   const [school, setSchool] = useState("");
+  const [otherSchool, setOtherSchool] = useState("");
   const [levelOfStudy, setLevelOfStudy] = useState("");
   const [otherLevelOfStudy, setOtherLevelOfStudy] = useState("");
   const [country, setCountry] = useState("");
@@ -236,9 +249,16 @@ export default function InterestPage() {
   const [otherMajor, setOtherMajor] = useState("");
   const majorRef = useRef<HTMLDivElement>(null);
 
-  const filteredMajors = MAJOR_OPTIONS.filter((m) =>
-    m.toLowerCase().includes(majorSearch.toLowerCase())
-  );
+  const trimmedMajorSearch = majorSearch.trim().toLowerCase();
+  const filteredMajors = trimmedMajorSearch
+    ? MAJOR_OPTIONS
+      .map((m) => ({ m, i: m.toLowerCase().indexOf(trimmedMajorSearch) }))
+      .filter((x) => x.i !== -1)
+      .sort((a, b) =>
+        (a.i === 0 ? 0 : 1) - (b.i === 0 ? 0 : 1) || a.i - b.i || a.m.localeCompare(b.m)
+      )
+      .map((x) => x.m)
+    : MAJOR_OPTIONS;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -387,7 +407,16 @@ export default function InterestPage() {
       next.email = "Please enter a valid email (e.g. name@domain.com)";
     }
 
-    if (!school) next.school = "Search for and select your school above";
+    if (!school) {
+      next.school = "Search for and select your school above";
+    } else if (school === OTHER_SCHOOL) {
+      const custom = normalizeSchoolName(otherSchool);
+      if (!custom) {
+        next.otherSchool = "Please enter your school name";
+      } else if (!isPlausibleSchool(custom)) {
+        next.otherSchool = "Please enter a valid school name (10+ characters, starting with a letter or number)";
+      }
+    }
     if (!levelOfStudy) next.levelOfStudy = "Tell us your current level of study";
     if (levelOfStudy === "Other" && !otherLevelOfStudy.trim()) {
       next.otherLevelOfStudy = "Please describe your level of study";
@@ -448,6 +477,7 @@ export default function InterestPage() {
         phone,
         email: email.trim().toLowerCase(),
         school,
+        other_school: school === OTHER_SCHOOL ? normalizeSchoolName(otherSchool) : null,
         level_of_study: levelOfStudy,
         other_level_of_study: levelOfStudy === "Other" ? otherLevelOfStudy.trim() : null,
         major,
@@ -673,10 +703,24 @@ export default function InterestPage() {
                 value={school}
                 onChange={(val) => {
                   setSchool(val);
-                  if (errors.school) setErrors((prev) => ({ ...prev, school: undefined }));
+                  if (val !== OTHER_SCHOOL) setOtherSchool("");
+                  setErrors((prev) => ({ ...prev, school: undefined, otherSchool: undefined }));
                 }}
                 error={errors.school}
               />
+
+              {school === OTHER_SCHOOL && (
+                <InputField
+                  name="otherSchool"
+                  label="Please specify your school"
+                  placeholder="e.g. Reynolds Community College"
+                  value={otherSchool}
+                  onChange={handleTextChange(setOtherSchool, "otherSchool")}
+                  maxLength={TEXT_LIMITS.other_school}
+                  error={errors.otherSchool}
+                  required
+                />
+              )}
 
               <div>
                 <label htmlFor="levelOfStudy" className="mb-1 block font-semibold text-gray-900">

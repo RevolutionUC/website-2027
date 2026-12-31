@@ -11,8 +11,11 @@ import {
   GRADUATION_YEARS,
   HACKATHON_OPTIONS,
   isPlausibleName,
+  isPlausibleSchool,
   isValidHackerEmail,
   MAJOR_OPTIONS,
+  normalizeSchoolName,
+  OTHER_SCHOOL,
   MAX_HACKER_AGE,
   MAX_RESUME_SIZE,
   MIN_HACKER_AGE,
@@ -43,6 +46,7 @@ const REQUIRED_STRING_FIELDS = [
 ] as const;
 
 const OPTIONAL_STRING_FIELDS = [
+  "other_school",
   "other_level_of_study",
   "other_major",
   "food_allergy",
@@ -57,6 +61,7 @@ const TEXT_LENGTHS: Record<string, number> = {
   phone: 20,
   email: 320,
   school: 200,
+  other_school: 200,
   level_of_study: 200,
   other_level_of_study: 200,
   major: 200,
@@ -142,6 +147,14 @@ export async function POST(request: Request) {
   if (!includesValue(SCHOOL_OPTIONS, data.school)) {
     return fieldError("school", "Please select your school from the list.");
   }
+  if (data.school === OTHER_SCHOOL) {
+    const custom = typeof data.other_school === "string" ? normalizeSchoolName(data.other_school) : "";
+    if (!custom || !isPlausibleSchool(custom)) {
+      return fieldError("other_school", "Please enter a valid school name.");
+    }
+    data.school = custom;
+  }
+  delete data.other_school;
   if (!includesValue(STUDY_LEVELS, data.level_of_study)) {
     return fieldError("level_of_study", "Please select a valid level of study.");
   }

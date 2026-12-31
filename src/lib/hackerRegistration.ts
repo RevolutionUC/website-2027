@@ -2,7 +2,8 @@ import { COUNTRIES } from "@/app/interest/countries";
 import { SCHOOLS } from "@/app/interest/schools";
 import majors from "@/data/majors_cleaned.json";
 
-export const SCHOOL_OPTIONS = [...new Set(SCHOOLS)];
+export const OTHER_SCHOOL = "Other / Not Listed";
+export const SCHOOL_OPTIONS = [...new Set(SCHOOLS), OTHER_SCHOOL];
 export const COUNTRY_OPTIONS = COUNTRIES;
 export const MAJOR_OPTIONS = [...majors.filter((major) => major !== "Other"), "Other"];
 export const RESUME_BUCKET = "revuc-2027-resumes";
@@ -12,6 +13,7 @@ export const TEXT_LIMITS = {
   last_name: 100,
   email: 320,
   other_level_of_study: 200,
+  other_school: 200,
   other_major: 200,
   food_allergy: 1000,
   linkedin: 2048,
@@ -80,4 +82,12 @@ export function isValidHackerEmail(email: string): boolean {
 
 export function isPlausibleName(name: string): boolean {
   return /^[\p{L}\p{M}\s'’.-]+$/u.test(name.trim()) && /\p{L}/u.test(name);
+}
+
+export function normalizeSchoolName(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+export function isPlausibleSchool(school: string): boolean {
+  return school.length >= 10 && /^[\p{L}\p{N}][\p{L}\p{M}\p{N}\s'’.,&()\-/#]+$/u.test(school) && /\p{L}/u.test(school);
 }
