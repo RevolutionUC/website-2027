@@ -144,7 +144,7 @@ function SchoolCombobox({
       </label>
       <input
         type="text"
-        placeholder="Your University"
+        placeholder="Search for your school..."
         value={query}
         autoComplete="off"
         onFocus={() => setOpen(true)}
