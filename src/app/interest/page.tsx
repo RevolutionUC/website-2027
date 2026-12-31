@@ -107,11 +107,17 @@ function SchoolCombobox({
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const filtered = query.trim()
-    ? SCHOOL_OPTIONS.filter((s) =>
-      s.toLowerCase().includes(query.toLowerCase())
-    ).slice(0, 100)
-    : SCHOOL_OPTIONS.slice(0, 100);
+  const trimmedQuery = query.trim().toLowerCase();
+  const filtered = (trimmedQuery
+    ? SCHOOL_OPTIONS
+      .map((s) => ({ s, i: s.toLowerCase().indexOf(trimmedQuery) }))
+      .filter((x) => x.i !== -1)
+      .sort((a, b) =>
+        (a.i === 0 ? 0 : 1) - (b.i === 0 ? 0 : 1) || a.i - b.i || a.s.localeCompare(b.s)
+      )
+      .map((x) => x.s)
+    : SCHOOL_OPTIONS
+  ).slice(0, 100);
   if (!filtered.includes(OTHER_SCHOOL)) filtered.push(OTHER_SCHOOL);
 
   useEffect(() => {
@@ -138,7 +144,7 @@ function SchoolCombobox({
       </label>
       <input
         type="text"
-        placeholder="Search for your school..."
+        placeholder="Your University"
         value={query}
         autoComplete="off"
         onFocus={() => setOpen(true)}
@@ -243,9 +249,16 @@ export default function InterestPage() {
   const [otherMajor, setOtherMajor] = useState("");
   const majorRef = useRef<HTMLDivElement>(null);
 
-  const filteredMajors = MAJOR_OPTIONS.filter((m) =>
-    m.toLowerCase().includes(majorSearch.toLowerCase())
-  );
+  const trimmedMajorSearch = majorSearch.trim().toLowerCase();
+  const filteredMajors = trimmedMajorSearch
+    ? MAJOR_OPTIONS
+      .map((m) => ({ m, i: m.toLowerCase().indexOf(trimmedMajorSearch) }))
+      .filter((x) => x.i !== -1)
+      .sort((a, b) =>
+        (a.i === 0 ? 0 : 1) - (b.i === 0 ? 0 : 1) || a.i - b.i || a.m.localeCompare(b.m)
+      )
+      .map((x) => x.m)
+    : MAJOR_OPTIONS;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
