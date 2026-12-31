@@ -144,7 +144,7 @@ function SchoolCombobox({
       </label>
       <input
         type="text"
-        placeholder="Your University"
+        placeholder="Search for your school..."
         value={query}
         autoComplete="off"
         onFocus={() => setOpen(true)}
@@ -713,7 +713,7 @@ export default function InterestPage() {
                 <InputField
                   name="otherSchool"
                   label="Please specify your school"
-                  placeholder="e.g. Reynolds Community College"
+                  placeholder="Your University"
                   value={otherSchool}
                   onChange={handleTextChange(setOtherSchool, "otherSchool")}
                   maxLength={TEXT_LIMITS.other_school}
